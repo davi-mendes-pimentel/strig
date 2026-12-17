@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import { place } from '../shared/repo.ts';
-import type { Prep, Domain, PrState, ReviewDomain, StoredReview, Target, Todo } from '../shared/types.ts';
+import type { Prep, Domain, PrState, Scenarios, ReviewDomain, StoredReview, Target, Todo } from '../shared/types.ts';
 import type { Failure, Json } from './types.ts';
 
 const pack = promisify(gzip), unpack = promisify(gunzip);
@@ -87,6 +87,7 @@ const FORMAT = 'strig-knowledge';
 export function createStore(dir: string) {
   const reviewFile = (item: Target) => join(dir, 'reviews', `${itemKey(item)}.json`);
   const stateFile = (item: Target) => join(dir, 'state', `${itemKey(item)}.json`);
+  const scenariosFile = (item: Target) => join(dir, 'scenarios', `${itemKey(item)}.json`);
   const domainsFile = (repo: string) => join(dir, 'domains', `${key(repo)}.json`);
   const lessonsFile = (repo: string) => join(dir, 'lessons', `${key(repo)}.json`);
   const archiveFile = (repo: string) => join(dir, 'lessons-archive', `${key(repo)}.json`);
@@ -202,6 +203,9 @@ export function createStore(dir: string) {
     // Rascunhos e arquivos vistos: { drafts, viewed, body }
     readState: async (item: Target): Promise<Partial<PrState>> => JSON.parse(await readFile(stateFile(item), 'utf8').catch(() => '{}')),
     writeState: (item: Target, state: PrState) => writeJson(stateFile(item), state),
+    // Os cenários de teste levantados pelo Claude; ilegível é o mesmo que nenhum: dá para levantar de novo.
+    readScenarios: async (item: Target): Promise<Scenarios | null> => JSON.parse(await readFile(scenariosFile(item), 'utf8').catch(() => 'null')),
+    writeScenarios: (item: Target, value: Scenarios) => writeJson(scenariosFile(item), value),
 
     async exportAll() {
       const domains: Record<string, Domain[]> = {}, lessons: Record<string, string[]> = {};

@@ -11,6 +11,7 @@ import { blame, checkClone, diffCommit, diffPaths, diffPr, diffSince, ensureComm
 import { chatTask, cleanTurns, failureTask } from './chat.ts';
 import { findApps, startApp, type News } from './preview.ts';
 import { assertLocal, cleanScreen, isLocalPage, mask, MAX_ROUNDS, prepTask, runCommand, surroundings, toRound, toUndo } from './scenario.ts';
+import { scenariosTask, toScenarios } from './scenarios.ts';
 import { closeScreen, measureScreen, openScenario, openScreen } from './screen.ts';
 import { infraFacts, infraText } from './infra.ts';
 import { createHosts } from './hosts.ts';
@@ -714,6 +715,29 @@ handle('prepUndo', async (id, key) => {
   });
 });
 handle('prepCancel', () => void preparing?.abort());
+
+// ---------- Cenários de teste ----------
+let finding: AbortController | undefined;
+handle('scenarios', (id) => store.readScenarios(current(id)));
+handle('findScenarios', async (id, model, explore) => {
+  const target = current(id);
+  if (finding) throw new Error('Os cenários já estão sendo levantados.');
+  const mine = (finding = new AbortController());
+  const copy = explore && !(await provider()).useApi ? await inspectorOf(id).api.borrow() : undefined;
+  try {
+    const [saved, previous] = await Promise.all([store.loadReview(target), store.readScenarios(target)]);
+    const { review, usage } = await askClaude(scenariosTask(target, saved?.review ?? null, previous, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('scenarioProgress', step)) }).catch((e) => {
+      throw mine.signal.aborted ? new Error('Cancelado.') : e;
+    });
+    const result = toScenarios(review, target.sha, usage);
+    await store.writeScenarios(target, result);
+    return result;
+  } finally {
+    finding = undefined;
+    await copy?.giveBack();
+  }
+});
+handle('cancelScenarios', () => void finding?.abort());
 handle('prepOpen', async (id, key, { base, width }) => {
   const { target, prep } = await prepOf(id, key);
   const last = prep.rounds.at(-1);

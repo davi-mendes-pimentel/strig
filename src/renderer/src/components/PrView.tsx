@@ -1,5 +1,5 @@
 // A PR aberta: cabeçalho, avisos e abas.
-import { CircleAlert, Copy, ExternalLink, Files as FilesIcon, FlaskConical, GitCommitHorizontal, GitCompareArrows, GitMerge, type LucideIcon, MessageCircleQuestionMark, MessageSquare, Monitor, RefreshCw, Send, Server, ShieldAlert, Sparkles, TabletSmartphone, TriangleAlert, Waypoints } from 'lucide-react';
+import { CircleAlert, ClipboardList, Copy, ExternalLink, Files as FilesIcon, FlaskConical, GitCommitHorizontal, GitCompareArrows, GitMerge, type LucideIcon, MessageCircleQuestionMark, MessageSquare, Monitor, RefreshCw, Send, Server, ShieldAlert, Sparkles, TabletSmartphone, TriangleAlert, Waypoints } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isTest } from '../../../shared/patch.ts';
 import { api } from '@/lib/api';
@@ -14,6 +14,7 @@ import { ofKind } from './Evidence';
 import { Impact } from './Impact';
 import { Infra } from './Infra';
 import { Layout } from './Layout';
+import { Scenarios, useScenarios } from './Scenarios';
 import { Screens } from './Screens';
 import { Security } from './Security';
 import { Chips, Talk } from './Talk';
@@ -21,7 +22,7 @@ import { Chip, Count } from './ui/badge';
 import { Button, IconButton } from './ui/button';
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 
-const NAMES: Record<Tab, [LucideIcon, string]> = { analysis: [Sparkles, 'Análise'], files: [FilesIcon, 'Código'], tests: [FlaskConical, 'Testes'], impact: [Waypoints, 'Impacto'], security: [ShieldAlert, 'Segurança'], infra: [Server, 'Infra'], layout: [TabletSmartphone, 'Responsividade'], screens: [Monitor, 'Telas'], talk: [MessageSquare, 'Conversa'], conflicts: [GitCompareArrows, 'Conflitos'] };
+const NAMES: Record<Tab, [LucideIcon, string]> = { analysis: [Sparkles, 'Análise'], files: [FilesIcon, 'Código'], tests: [FlaskConical, 'Testes'], impact: [Waypoints, 'Impacto'], security: [ShieldAlert, 'Segurança'], infra: [Server, 'Infra'], layout: [TabletSmartphone, 'Responsividade'], screens: [Monitor, 'Telas'], scenarios: [ClipboardList, 'Cenários'], talk: [MessageSquare, 'Conversa'], conflicts: [GitCompareArrows, 'Conflitos'] };
 
 function Header() {
   const pr = useApp((s) => s.pr)!, work = useApp((s) => s.work), settings = useSettings(), { plan, error } = useConflicts();
@@ -56,11 +57,11 @@ function Header() {
 }
 
 function TabBar() {
-  const pr = useApp((s) => s.pr)!, tab = useApp((s) => s.tab), review = useReview(), { plan } = useConflicts(), { data: d } = useDiscussion();
+  const pr = useApp((s) => s.pr)!, tab = useApp((s) => s.tab), review = useReview(), { plan } = useConflicts(), { data: d } = useDiscussion(), { data: found } = useScenarios();
   const tests = pr.files.filter((f) => f.test).length;
   const counts: Partial<Record<Tab, number>> = {
     analysis: ofKind(review, 'bug').filter((f) => !isTest(f.file)).length, files: pr.files.length - tests, tests, security: ofKind(review, 'security').length, infra: review?.infra?.items.length, layout: ofKind(review, 'responsive').length + ofKind(review, 'fluid').length,
-    screens: review?.screens?.length, conflicts: plan ? plan.total || plan.files.length : 0,
+    screens: review?.screens?.length, scenarios: found?.scenarios.length, conflicts: plan ? plan.total || plan.files.length : 0,
   };
   const hidden: Partial<Record<Tab, boolean>> = { layout: !hasScreens(pr, review), screens: !hasScreens(pr, review), conflicts: !plan };
   return (
@@ -109,6 +110,7 @@ export function PrView() {
       <TabPanel id="infra">{() => <Infra />}</TabPanel>
       <TabPanel id="layout">{() => <Layout />}</TabPanel>
       <TabPanel id="screens">{() => <Screens />}</TabPanel>
+      <TabPanel id="scenarios">{() => <Scenarios />}</TabPanel>
       <TabPanel id="talk">{() => <Talk />}</TabPanel>
       <TabPanel id="conflicts">{() => <Conflicts />}</TabPanel>
     </div>

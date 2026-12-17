@@ -9,7 +9,7 @@ import { errorText, same, target } from './format';
 import { connectedTo, exploreNow, hostName, markAnalyzed, modelNow, prKey, qc, refreshKnowledge, repoName, settingsNow } from './queries';
 import { report, toast } from './toast';
 
-export const TABS = ['analysis', 'files', 'tests', 'impact', 'security', 'infra', 'layout', 'screens', 'talk', 'conflicts'] as const; // Responsividade, Telas e Conflitos só aparecem quando há o que mostrar
+export const TABS = ['analysis', 'files', 'tests', 'impact', 'security', 'infra', 'layout', 'screens', 'scenarios', 'talk', 'conflicts'] as const; // Responsividade, Telas e Conflitos só aparecem quando há o que mostrar
 export type Tab = (typeof TABS)[number];
 export interface Composer { side: Side; start: number; line: number; editing?: Draft }
 interface FileUi { open?: boolean; rendered?: boolean; shown?: Record<number, number>; peek?: number[]; seenOpen?: Record<string, boolean> }

@@ -39,6 +39,7 @@ const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
 const KEYS: [ReactNode, string][] = [
   [<><K>1</K> a <K>9</K></>, 'Análise, Código, Testes, Impacto, Segurança, Infra, Telas (se houver), Conversa, Conflitos (se houver)'],
   [<K>0</K>, 'Responsividade e fluidez (se a PR mexe em interface)'],
+  [<K>e</K>, 'Cenários de teste'],
   [<><K>j</K> <K>k</K></>, 'Próximo arquivo, arquivo anterior'],
   [<K>v</K>, 'Marcar o arquivo como visto e ir ao próximo; com um trecho selecionado, marcar só ele'],
   [<><K>Ctrl</K> <K>f</K></>, 'Buscar arquivos, símbolos e texto na PR'],

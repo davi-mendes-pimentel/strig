@@ -37,6 +37,7 @@ TypeScript, com React 19, Tailwind e componentes shadcn/ui, compilado pelo elect
 - **Diagramas**: arraste para mover, use Ctrl com a roda do mouse para aproximar ou abra em tela cheia. Passar o mouse realça o que está ligado. Escolher um passo de um fluxo mostra o código dele; um domínio filtra os problemas; um arquivo, na aba Impacto, abre o código.
 - **TODOs**: tecle `n` ou selecione um trecho e escolha "TODO". Pode ser avulso, da PR ou de um trecho; nesse caso aparece no diff, só para você, e acompanha o código se ele mudar de linha. Ficam no menu e só nesta máquina: não vão para o repositório, a PR, o Claude nem o backup.
 - **Telas**: abre o resultado visual da PR, quando ela mexe em interface. Ver [Telas](#telas).
+- **Cenários** (`e`): o Claude levanta, por funcionalidade, o que exercitar para dar a PR por testada, e não só telas: APIs, regras de negócio, jobs, permissões e regressões. Cada cenário traz pré-condições, passos, resultado esperado, por onde exercitar e qual teste automático já o cobre. Você marca "Passou" ou "Falhou", e as marcas continuam nos cenários que se mantêm quando você os levanta de novo. Em cada um, "Preparar o ambiente" monta os dados na base local, como nas telas.
 - **Infra**: o que a PR exige ou arrisca fora do código. O Claude aponta o que fazer antes do deploy, mudanças de build, CI e banco, e riscos de custo. Sem IA, o app lista variáveis de ambiente novas e abandonadas, bibliotecas adicionadas, removidas ou com salto de versão, comandos alterados e lockfile esquecido.
 - **Por problema**: quando a PR resolve mais de um problema, a análise os lista e o diff pode ser agrupado por eles ("Por problema", na barra do diff). Um arquivo que atende a dois aparece nos dois, cada um com os seus blocos. O que o Claude não ligou a nenhum fica em "Sem problema identificado", e nada some.
 - **Commit a commit**: no seletor de mudanças, escolha um commit da PR. Dá para comentar nas linhas que ainda existem na versão atual.
@@ -167,6 +168,7 @@ Tudo fica em `~/.config/strig/`, em JSON. As análises são comprimidas (`.json.
 - `lessons/`: o que você ensinou ao dispensar problemas. Edite pelo app, na aba Análise. Quando um repositório passa de 60, o app pede ao Claude (Sonnet), depois de uma análise, que resuma os antigos; os 20 mais recentes ficam como foram escritos. Isso gasta um pouco do seu plano. Se o resumo deixar algum de fora, é recusado e nada muda.
 - `lessons-archive/`: os aprendizados originais que foram resumidos, comprimidos. O app não os envia nem os exporta.
 - `todos.json`: os seus TODOs e notas.
+- `scenarios/`: os cenários de teste levantados para cada PR.
 - `state/`: rascunhos de comentários, conversas com o Claude, arquivos e blocos vistos e problemas dispensados.
 
 Em Configurações, "Exportar backup" gera um JSON com os mapas, os aprendizados e as análises, que pode ser importado em outra máquina, e "Exportar em Markdown" gera um texto para ler. Rascunhos e credenciais não entram. O arquivo descreve o código dos repositórios analisados, inclusive privados.

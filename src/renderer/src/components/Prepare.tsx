@@ -2,7 +2,7 @@
 import { Check, CircleAlert, DatabaseZap, Eye, LoaderCircle, MessageSquare, Play, RotateCcw, Square, Undo2, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { Prep, PrepCommand, PrepOpened, PrepRound, Screen } from '../../../shared/types.ts';
+import type { Prep, PrepCommand, PrepOpened, PrepRound, PrepScreen as Screen } from '../../../shared/types.ts';
 import { api } from '@/lib/api';
 import { plural, stepText } from '@/lib/format';
 import { prKey, qc, useSettings } from '@/lib/queries';
@@ -53,7 +53,7 @@ function Panel({ p, s, base, width }: { p: Prep; s: Screen; base: string; width:
   const refused = last?.commands.some((c) => c.refused), writes = last?.commands.some((c) => c.writes);
   return (
     <div className="prep">
-      {busy && <p className="row" role="status"><LoaderCircle className="icon spin" /><span>{p.phase === 'running' ? 'Rodando os comandos…' : `O Claude está lendo as regras desta tela${step ? `: ${stepText(step)}` : '…'}`}</span><Button size="sm" onClick={() => api.prepCancel()}><Square className="icon" />Interromper</Button></p>}
+      {busy && <p className="row" role="status"><LoaderCircle className="icon spin" /><span>{p.phase === 'running' ? 'Rodando os comandos…' : `O Claude está lendo as regras ${s.kind ? 'deste cenário' : 'desta tela'}${step ? `: ${stepText(step)}` : '…'}`}</span><Button size="sm" onClick={() => api.prepCancel()}><Square className="icon" />Interromper</Button></p>}
       {p.phase === 'ready' && <p className="prep-state ok"><Check className="icon" /><strong>Cenário pronto</strong></p>}
       {p.phase === 'blocked' && <p className="prep-state bad"><CircleAlert className="icon" /><strong>Não deu para preparar</strong></p>}
       {p.phase === 'undone' && <p className="prep-state"><Undo2 className="icon" /><strong>Desfeito. A base não tem mais o que foi criado aqui.</strong></p>}
@@ -63,7 +63,7 @@ function Panel({ p, s, base, width }: { p: Prep; s: Screen; base: string; width:
         {last.database && <p className="muted">Banco: {last.database}</p>}
         <Uses r={last} />
         {p.phase === 'ready' && last.login.needed && <p className="prep-login"><strong>Login: </strong>{last.login.fields.map((f) => <span key={f.label}>{f.label} <code>{f.value}</code></span>)}</p>}
-        {last.rules.length > 0 && <details><summary><Chevron />{plural(last.rules.length, 'regra que esta tela exige', 'regras que esta tela exige')}</summary><ul>{last.rules.map((r, i) => <li key={i}><Rich text={r.rule} /> {r.file && <FileLink path={r.file} line={r.line} />}</li>)}</ul></details>}
+        {last.rules.length > 0 && <details><summary><Chevron />{plural(last.rules.length, `regra que ${s.kind ? 'este cenário' : 'esta tela'} exige`, `regras que ${s.kind ? 'este cenário' : 'esta tela'} exige`)}</summary><ul>{last.rules.map((r, i) => <li key={i}><Rich text={r.rule} /> {r.file && <FileLink path={r.file} line={r.line} />}</li>)}</ul></details>}
         {last.commands.length > 0 && <ol className="prep-commands">{last.commands.map((c, i) => <Command key={i} c={c} />)}</ol>}
       </>}
       {p.phase === 'waiting' && <>
@@ -73,7 +73,7 @@ function Panel({ p, s, base, width }: { p: Prep; s: Screen; base: string; width:
         </div>
         <details open={refused}><summary><Chevron />Pedir outra coisa</summary><Reply p={p} label="Enviar" initial={refused ? 'O Strig recusou um comando. Use outro caminho.' : ''} /></details>
       </>}
-      {p.phase === 'ready' && <Button variant="primary" run={async () => {
+      {p.phase === 'ready' && last?.route && <Button variant="primary" run={async () => {
         if (!base) return needBase();
         setOpened(undefined);
         const r = await api.prepOpen(id, p.key, { base, width });
@@ -100,7 +100,7 @@ export function Prepare({ s, base, width }: { s: Screen; base: string; width: nu
   const busy = preps.some((x) => x.phase === 'thinking' || x.phase === 'running');
   return <>
     <div className="row">
-      <Button className="prep-start" disabled={busy || !settings} title="O Claude descobre que usuário, permissão e dados a tela exige e os procura na sua base local. Você aprova cada comando." run={async () => {
+      <Button className="prep-start" disabled={busy || !settings} title={`O Claude descobre que usuário, permissão e dados ${s.kind ? 'o cenário' : 'a tela'} exige e os procura na sua base local. Você aprova cada comando.`} run={async () => {
         setClosed(false);
         await api.prepStart(pr.id, s, chosen || settings!.models[0].id);
       }}>{p ? <RotateCcw className="icon" /> : <DatabaseZap className="icon" />}{p ? 'Preparar de novo' : 'Preparar o ambiente'}</Button>

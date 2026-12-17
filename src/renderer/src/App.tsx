@@ -19,8 +19,9 @@ const toggleSidebar = () => setSidebar(!useApp.getState().navOpen);
 
 // ---------- Atalhos ----------
 const SHORTCUTS: Record<string, () => unknown> = {
-  ...Object.fromEntries(TABS.filter((t) => t !== 'layout').map((t, i) => [i + 1, () => showTab(t)])),
-  0: () => showTab('layout'), // chegou depois; os outros números continuam os mesmos
+  ...Object.fromEntries(TABS.filter((t) => t !== 'layout' && t !== 'scenarios').map((t, i) => [i + 1, () => showTab(t)])),
+  0: () => showTab('layout'), // chegaram depois; os outros números continuam os mesmos
+  e: () => showTab('scenarios'),
   j: () => step(1), k: () => step(-1), v: toggleViewed, r: openReview, a: () => analyze(), c: () => openChat(),
 };
 function onKey(e: KeyboardEvent) {

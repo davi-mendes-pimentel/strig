@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assertLocal, databaseHosts, isLocalHost, isLocalPage, mask, refusal, runCommand, toRound, toUndo } from '../src/main/scenario.ts';
+import { toScenarios } from '../src/main/scenarios.ts';
+import { assertLocal, cleanScreen, databaseHosts, isLocalHost, isLocalPage, mask, refusal, runCommand, toRound, toUndo } from '../src/main/scenario.ts';
 
 test('cenário: só base e página desta máquina', () => {
   for (const h of ['localhost', '127.0.0.1', '[::1]', 'db', 'host.docker.internal', 'x.localhost']) assert.ok(isLocalHost(h), h);
@@ -37,4 +38,14 @@ test('cenário: segredos fora da saída, rodadas coerentes e o que falta desfaze
   const run = (cmd, o = {}) => runCommand(cmd, { cwd: '/tmp', path: process.env.PATH, signal: new AbortController().signal, ...o });
   assert.deepEqual(await run('echo oi; exit 3'), { ok: false, output: 'oi\n[código 3]' });
   assert.deepEqual(await run('sleep 30 & wait', { timeout: 100 }), { ok: false, output: '[passou do tempo limite]' });
+});
+
+test('cenários de teste: ids estáveis e sem repetição, e listas cortadas', () => {
+  const s = (id, title) => ({ id, feature: 'Cupom', title, kind: 'main', priority: 'high', given: '', steps: Array(20).fill('x'), expected: '', how: 'api', entry: '', covered: '', files: [] });
+  const r = toScenarios({ summary: 'ok', scenarios: [s('Cupom Expirado!', 'a'), s('cupom-expirado', 'b'), s('', 'Ação válida')] }, 'abc', {});
+  assert.deepEqual(r.scenarios.map((x) => x.id), ['cupom-expirado', 'cupom-expirado-2', 'acao-valida']);
+  assert.equal(r.scenarios[0].steps.length, 12);
+  // da tela só passa o tipo conhecido
+  assert.equal(cleanScreen({ name: 'a', route: '', clicks: [], look: '', files: [], kind: 'scenario' }).kind, 'scenario');
+  assert.equal(cleanScreen({ name: 'a', route: '', clicks: [], look: '', files: [], kind: 'x' }).kind, undefined);
 });

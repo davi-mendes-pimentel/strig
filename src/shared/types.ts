@@ -32,7 +32,7 @@ export interface ConflictState { key: string; answer: Resolution | null; usage: 
 // Um bloco marcado como visto: as linhas como no patch (com +, − ou espaço) e o número da primeira. Se o texto mudar, deixa de valer.
 export interface SeenBlock { path: string; line: number; patch: string }
 // Rascunhos e marcações da pessoa, guardados no disco por PR.
-export interface PrState { drafts: Draft[]; viewed: Record<string, string>; dismissed: string[]; body: string; seen?: SeenBlock[]; chat?: Turn[]; conflicts?: ConflictState }
+export interface PrState { drafts: Draft[]; viewed: Record<string, string>; dismissed: string[]; body: string; seen?: SeenBlock[]; tested?: Record<string, 'passed' | 'failed'>; chat?: Turn[]; conflicts?: ConflictState }
 
 export interface Pr extends Target {
   id: string;
@@ -211,8 +211,15 @@ export interface AppState { id: string; sha: string; phase: 'copying' | 'startin
 export interface OpenScreen { base: string; route: string; clicks: string[]; width: number }
 export interface Opened { url: string; moved: boolean; missed: string | null }
 
-// ---------- Cenário de uma tela ----------
-export type PrepScreen = Pick<Screen, 'name' | 'route' | 'clicks' | 'look' | 'files'>;
+// ---------- Cenários de teste da PR ----------
+export interface Scenario {
+  id: string; feature: string; title: string; kind: 'main' | 'edge' | 'error' | 'permission' | 'regression'; priority: 'high' | 'medium' | 'low';
+  given: string; steps: string[]; expected: string; how: 'screen' | 'api' | 'command' | 'job' | 'test' | 'other'; entry: string; covered: string; files: string[];
+}
+export interface Scenarios { sha: string; date: string; usage: Usage; summary: string; scenarios: Scenario[] }
+
+// ---------- Cenário de uma tela, ou de um cenário de teste ----------
+export type PrepScreen = Pick<Screen, 'name' | 'route' | 'clicks' | 'look' | 'files'> & { kind?: 'scenario' };
 // `state` ausente: ainda não rodou. `undo` vazio: só consulta.
 export interface PrepCommand { title: string; command: string; undo: string; writes: boolean; refused?: string; state?: 'running' | 'ok' | 'failed' | 'undone'; output?: string }
 export interface PrepLogin { needed: boolean; route: string; fields: { label: string; value: string }[]; submit: string }

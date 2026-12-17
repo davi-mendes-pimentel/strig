@@ -375,6 +375,11 @@ td.code > .code-text, .src-line > .code-text { cursor: pointer; }
 .impact .ref-file { margin: 4px 0 0; }
 .ref-path { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); direction: rtl; }
 .lead { font-size: 15px; }
+#scenarios-body > .card { margin-bottom: 14px; }
+.scenario.passed { border-left: 4px solid var(--green-line); }
+.scenario.failed { border-left: 4px solid var(--red-line); }
+.scenario-parts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+.scenario-parts dd :is(ol, p) { margin: 0; padding-left: 18px; }
 .tests-note h2 { margin: 0; }
 .tests-note h3 { margin-top: 14px; }
 .tests-note ul { margin: 0 0 8px; padding-left: 20px; }
