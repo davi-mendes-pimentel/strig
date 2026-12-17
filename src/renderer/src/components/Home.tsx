@@ -1,0 +1,66 @@
+import { CircleAlert, Folder, GitCommitHorizontal, Inbox, Sparkles } from 'lucide-react';
+import { place } from '../../../shared/repo.ts';
+import type { PrGroup, PrItem } from '../../../shared/types.ts';
+import { api } from '@/lib/api';
+import { ago, plural, STATUS, target } from '@/lib/format';
+import { repoName, useHome, useSettings } from '@/lib/queries';
+import { openDialog, openItem, useApp } from '@/lib/store';
+import { toast } from '@/lib/toast';
+import { Banner, Empty } from './text';
+import { Chip } from './ui/badge';
+import { Button } from './ui/button';
+
+function PrCard(p: PrItem) {
+  const Icon = STATUS[p.draft ? 'draft' : 'open'][0];
+  return (
+    <button className="card pr-card" onClick={() => openItem(target(p))}>
+      <Icon className={`icon ${p.draft ? 'muted' : 'ok'}`} />
+      <span><strong>{p.title}</strong><span className="muted">{repoName(p.repo)} #{p.number} · {p.author} · atualizada {ago(p.updated)}</span></span>
+      {p.reviewed && (p.outdated ? <Chip className="medium"><GitCommitHorizontal className="icon" />Commits novos</Chip> : <Chip><Sparkles className="icon" />Analisada</Chip>)}
+    </button>
+  );
+}
+const List = ({ title, group, none }: { title: string; group: PrGroup; none: string }) => (
+  <section><h2>{title} ({group.total})</h2>{group.items.length ? <div className="cards">{group.items.map((p) => <PrCard key={`${p.repo}${p.number}`} {...p} />)}</div> : <Empty icon={Inbox} text={none} />}</section>
+);
+
+export function Home() {
+  const settings = useSettings(), { data } = useHome();
+  const home = settings?.connected.length ? data : undefined;
+  return (
+    <div id="home" className="page">
+      <h1 id="home-title">{home?.toReview.total ? `${plural(home.toReview.total, 'PR aguarda', 'PRs aguardam')} sua revisão` : 'Início'}</h1>
+      {settings?.connected.length === 0 && (
+        <section id="no-token" className="card">
+          <h2>Conecte seu GitHub ou Bitbucket</h2>
+          <p>Com um token de acesso, o Strig lista suas pull requests e seus repositórios, e envia suas revisões.</p>
+          <Button id="connect" variant="primary" onClick={() => openDialog({ kind: 'settings' })}>Informar token</Button>
+        </section>
+      )}
+      <div id="home-lists">
+        {home && <>
+          {home.notes.map((n) => <Banner text key={n} icon={CircleAlert} info>{n}</Banner>)}
+          <List title="Aguardando sua revisão" group={home.toReview} none="Tudo em dia: nenhuma PR aguarda sua revisão." />
+          <List title="Abertas por você" group={home.mine} none="Você não tem PRs abertas." />
+        </>}
+      </div>
+    </div>
+  );
+}
+
+export function AskClone() {
+  const { repo, item } = useApp((s) => s.clone)!;
+  return (
+    <div id="clone" className="page">
+      <h1 id="clone-title">Onde está o clone de {repoName(repo)}?</h1>
+      <p>O Strig lê o código do seu clone local. Se ainda não tiver um, clone o repositório e depois escolha a pasta:</p>
+      <pre id="clone-command">{`git clone ${place(repo).url}.git`}</pre>
+      <p className="muted">O app só baixa para o clone os commits que faltarem. Suas branches e seus arquivos não mudam.</p>
+      <Button id="pick-clone" variant="primary" run={async () => {
+        if (await api.pickClone(repo)) return openItem(item);
+        // o Electron informa cancelamento também quando se confirma com Enter um caminho digitado
+        toast('Nenhuma pasta escolhida. Na janela de seleção, confirme clicando no botão de abrir, não com Enter.', true);
+      }}><Folder className="icon" />Escolher pasta do clone</Button>
+    </div>
+  );
+}
