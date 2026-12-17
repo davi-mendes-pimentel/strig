@@ -1,7 +1,7 @@
 // O contrato entre a tela e o motor. A tela só fala com ele por aqui: trocar este transporte (por HTTP, por exemplo) não muda o resto.
 import type {
   AnalysisResult, Applied, Apps, AppState, BlameCommit, Branches, Changes, Checks, CommitChanges, Conflicts, Decision, Discussion, Domain, Estimate, Explanation, Failure, Home, Impact, InfraFacts, Inspection, Loc, LocalRepo, Log, Measured, MergeInfo, MergeOptions, NeedsClone,
-  Opened, OpenScreen, PartialReview, Pr, Prep, PrepOpened, PrepScreen, Scenarios, Prefs, PrItem, PrState, Question, References, Ref, Research, Resolution, ReviewInput, SavedItem, SecretName, Settings, Sources, Target, Todo, Topic, Usage,
+  Opened, OpenScreen, PartialReview, Pr, Prep, PrepOpened, PrepScreen, Scenarios, FixProposal, Finding, TestProject, TestRun, Prefs, PrItem, PrState, Question, References, Ref, Research, Resolution, ReviewInput, SavedItem, SecretName, Settings, Sources, Target, Todo, Topic, Usage,
 } from './types.ts';
 
 export interface Calls {
@@ -41,6 +41,13 @@ export interface Calls {
   prepReply(id: string, key: string, text: string): void;
   prepUndo(id: string, key: string): void;
   prepCancel(): void;
+  fixFinding(id: string, finding: Finding, model: string, explore: boolean): FixProposal;
+  cancelFix(): void;
+  pushFix(id: string, key: string, message: string): { sha: string };
+  testProjects(id: string): TestProject[];
+  runTests(id: string, cwd: string, scope: 'pr' | 'all', command: string, env: boolean): TestRun;
+  stopTests(): void;
+  testRun(): TestRun | null;
   scenarios(id: string): Scenarios | null;
   findScenarios(id: string, model: string, explore: boolean): Scenarios;
   cancelScenarios(): void;
@@ -93,6 +100,8 @@ export interface Events {
   prepChanged: [id: string, prep: Prep];
   compacted: [repo: string, before: number, after: number];
   scenarioProgress: [step: { tool: string; on: string }];
+  testsChanged: [run: TestRun];
+  fixProgress: [step: { tool: string; on: string }];
 }
 
 export type Api = { [K in CallName]: (...args: Parameters<Calls[K]>) => Promise<ReturnType<Calls[K]>> } & {
@@ -103,10 +112,10 @@ export type Api = { [K in CallName]: (...args: Parameters<Calls[K]>) => Promise<
 // Os nomes em tempo de execução. O tipo obriga a lista a estar completa.
 const NAMES: Record<CallName, true> = {
   getSettings: true, setSettings: true, home: true, repoPrs: true, branches: true, savedReviews: true, removeReview: true, getDomains: true, setDomains: true, getLessons: true, setLessons: true, addLesson: true, pickClone: true, load: true,
-  discussion: true, submitReview: true, comment: true, reply: true, resolve: true, saveState: true, file: true, changes: true, head: true, commit: true, infra: true, apps: true, startApp: true, stopApp: true, appState: true, openScreen: true, measure: true, preps: true, prepStart: true, prepRun: true, prepReply: true, prepUndo: true, prepCancel: true, prepOpen: true, scenarios: true, findScenarios: true, cancelScenarios: true, getTodos: true, setTodos: true,
+  discussion: true, submitReview: true, comment: true, reply: true, resolve: true, saveState: true, file: true, changes: true, head: true, commit: true, infra: true, apps: true, startApp: true, stopApp: true, appState: true, openScreen: true, measure: true, preps: true, prepStart: true, prepRun: true, prepReply: true, prepUndo: true, prepCancel: true, prepOpen: true, fixFinding: true, cancelFix: true, pushFix: true, testProjects: true, runTests: true, stopTests: true, testRun: true, scenarios: true, findScenarios: true, cancelScenarios: true, getTodos: true, setTodos: true,
   checks: true, checkLog: true, explainCheck: true, mergeInfo: true, merge: true, localList: true, addLocal: true, conflicts: true, resolveConflicts: true, applyConflicts: true, pushConflicts: true, chat: true, history: true,
   exportKnowledge: true, importKnowledge: true, inspect: true, references: true, readCode: true, explain: true, cancelExplain: true, impact: true, topic: true, leaks: true, research: true,
   getSources: true, saveSources: true, importSources: true, installServer: true, uninstallServer: true, getPrefs: true, setPrefs: true, estimate: true, analyze: true, cancel: true,
 };
 export const CALLS = Object.keys(NAMES) as CallName[];
-export const EVENTS: (keyof Events)[] = ['progress', 'panelProgress', 'appChanged', 'prepChanged', 'compacted', 'scenarioProgress'];
+export const EVENTS: (keyof Events)[] = ['progress', 'panelProgress', 'appChanged', 'prepChanged', 'compacted', 'scenarioProgress', 'testsChanged', 'fixProgress'];

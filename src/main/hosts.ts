@@ -40,9 +40,9 @@ export function createHosts(secret: (name: SecretName) => string | undefined) {
       const found = await Promise.allSettled(ids.map((id) => HOSTS[id].fetchHome(auths[id]())));
       const ok = found.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
       if (!ok.length) throw (found[0] as PromiseRejectedResult).reason;
-      const join = (key: 'toReview' | 'mine') => ({ total: ok.reduce((n, h) => n + h[key].total, 0), items: ok.flatMap((h) => h[key].items).sort((a, b) => b.updated.localeCompare(a.updated)) });
+      const join = (key: 'toReview' | 'done' | 'mine') => ({ total: ok.reduce((n, h) => n + h[key].total, 0), items: ok.flatMap((h) => h[key].items).sort((a, b) => b.updated.localeCompare(a.updated)) });
       return {
-        toReview: join('toReview'), mine: join('mine'), repos: ok.flatMap((h) => h.repos), notes: ok.flatMap((h) => h.notes ?? []),
+        toReview: join('toReview'), done: join('done'), mine: join('mine'), repos: ok.flatMap((h) => h.repos), notes: ok.flatMap((h) => h.notes ?? []),
         failed: found.flatMap((r, i) => (r.status === 'rejected' ? [{ name: PLACES[ids[i]].name, error: r.reason }] : [])),
       };
     },

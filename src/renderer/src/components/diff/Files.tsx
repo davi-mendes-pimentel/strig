@@ -15,6 +15,7 @@ import { Input, Select } from '../ui/field';
 import { FILE_ICON, FileSection } from './FileSection';
 import { CHORE, KIND } from './Inline';
 import { TestsNote } from './TestsNote';
+import { TestsRun } from './TestsRun';
 
 // ---------- Árvore ----------
 const STATUS_TEXT: Record<FileStatus, string> = { added: 'adicionado', removed: 'removido', modified: 'modificado', renamed: 'renomeado', copied: 'copiado', 'type changed': 'tipo alterado' };
@@ -267,7 +268,7 @@ export function Files({ visible, section }: { visible: boolean; section: 'code' 
         if (td) td.closest('table')!.dataset.pick = td.cellIndex < 2 ? 'left' : 'right'; // a seleção fica na coluna em que começou
       }}>
         {range && <RangeNote range={range} />}
-        {section === 'tests' && <TestsNote diff={diff} />}
+        {section === 'tests' && <><TestsRun /><TestsNote diff={diff} /></>}
         {groups.map((g, i) => (
           <Fragment key={i}>
             {g.goal && <header className="goal-head" data-goal={g.index}><Target className="icon" /><div><h2><Rich text={g.goal.title} /></h2><p><Rich text={g.goal.problem} /></p></div></header>}

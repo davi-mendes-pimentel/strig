@@ -12,6 +12,7 @@ import { fetchPreviews, toCheck, toItem, toMergePayload, toReviewPayload } from 
 import { cleanAnswer, commitResolution, findConflicts, findUnmerged, report, resolveFiles, resolveTask, splitConflicts, writeResolution } from '../src/main/conflicts.ts';
 import { identify, listLocal, localMeta, repoOf } from '../src/main/local.ts';
 import * as bitbucket from '../src/main/bitbucket.ts';
+import * as github from '../src/main/github.ts';
 import { createHosts } from '../src/main/hosts.ts';
 import { cleanLog, needsSource, toPr } from '../src/main/pr.ts';
 import { branchUrl, parsePrUrl, place, prUrl } from '../src/shared/repo.ts';
@@ -729,9 +730,9 @@ test('credencial: cada uma só vai para o servidor do seu provedor', async () =>
   const hosts = createHosts((name) => ({ github: 'gh', bitbucket: 'bb', bitbucketUser: 'eu@x.com' })[name]);
   assert.deepEqual([hosts.gitAuth('o/r').host, hosts.gitAuth('o/r').token, hosts.gitAuth('bitbucket:o/r').host, hosts.gitAuth('bitbucket:o/r').token], ['github.com', 'gh', 'bitbucket.org', 'bb']);
   assert.deepEqual(createHosts((name) => ({ bitbucket: 'bb' })[name]).connected(), []); // sem e-mail, o token não serve
-  await withFetch([['/pullrequests', { values: [], next: 'https://evil.com/2.0/x' }]], async (calls) => {
+  await withFetch([['/pullrequests', { values: [], next: 'https://evil.com/2.0/x' }], ['/2.0/user', { uuid: '{eu}' }]], async (calls) => {
     await assert.rejects(bitbucket.fetchRepoPrs('bitbucket:w/r', AUTH), /inesperado/);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter((c) => c.path.includes('/pullrequests')).length, 1);
   });
 });
 
@@ -750,6 +751,9 @@ test('início: a falha de um provedor não esconde o outro', async () => {
     const home = await hosts.fetchHome();
     assert.deepEqual(home.failed.map((f) => f.name), ['GitHub']);
     assert.deepEqual([home.mine.items.map((i) => i.number), home.toReview.items.map((i) => i.number), home.repos.map((r) => r.name)], [[1], [2], ['bitbucket:w/r']]);
+    // quem já aprovou sai de "aguardando" e vai para "revisadas", com o estado da revisão
+    assert.deepEqual(home.done.items.map((i) => [i.number, i.verdict]), [[3, 'approved']]);
+    assert.deepEqual(home.toReview.items.map((i) => i.verdict), [null]);
     assert.equal(home.notes.length, 2); // PRs e repositórios do workspace fechado
   });
 });
@@ -972,4 +976,15 @@ test('TODOs: só o que é válido é gravado, e uma lista ilegível não é sobr
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('lista de PRs: sua última revisão no GitHub e onde você está', async () => {
+  const { progressOf } = await import('../src/renderer/src/lib/format.ts');
+  const node = (n, state, oid, own = false) => ({ url: `https://github.com/o/r/pull/${n}`, title: 't', isDraft: false, updatedAt: '2026-01-01', headRefOid: 'h2', author: { login: 'ana' }, viewerDidAuthor: own, viewerLatestReview: state && { state, commit: { oid } } });
+  await withFetch([['/graphql', { data: { repository: { pullRequests: { nodes: [node(1, 'APPROVED', 'h2'), node(2, 'CHANGES_REQUESTED', 'h1'), node(3, null), node(4, null, null, true)] } } } }]], async (calls) => {
+    const list = await github.fetchRepoPrs('o/r', 'gh');
+    assert.deepEqual(list.map((p) => [p.number, p.verdict, p.verdictSha ?? null, p.own]), [[1, 'approved', 'h2', false], [2, 'changes', 'h1', false], [3, null, null, false], [4, null, null, true]]);
+    assert.match(calls[0].body.query, /viewerLatestReview/);
+    assert.deepEqual([...list, { ...list[2], touched: true }].map((p) => progressOf(p).label), ['Aprovada', 'Mudanças pedidas, com commits novos', 'Não acessada', 'Não acessada', 'Em revisão']);
+  });
 });

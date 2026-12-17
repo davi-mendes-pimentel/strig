@@ -10,6 +10,7 @@ import { changeTodos, hostName, reloadDiscussion } from '@/lib/queries';
 import { closeComposer, openComposer, openDialog, removeDraft, saveDraft, setText, updateWork, useApp } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { RemoteHtml, Rich } from '../text';
+import { FixButton } from '../Fix';
 import { Chip, Tag } from '../ui/badge';
 import { Button, IconButton } from '../ui/button';
 import { Textarea } from '../ui/field';
@@ -104,7 +105,7 @@ export function FindingNote({ f, diff, file }: { f: Finding; diff: Diff; file: D
         <IconButton label="Dispensar este problema" onClick={() => openDialog({ kind: 'dismiss', finding: f })}><X className="icon" /></IconButton>
       </div>
       <p><Rich text={f.detail} /></p><p><strong>Sugestão: </strong><Rich text={f.suggestion} /></p>
-      {(pr.number || pr.local) && <Button onClick={use}><MessageSquarePlus className="icon" />{canComment ? (pr.local ? 'Transformar em anotação' : 'Transformar em comentário') : pr.local ? 'Incluir nas anotações' : 'Incluir no resumo da revisão'}</Button>}
+      <div className="row">{(pr.number || pr.local) && <Button onClick={use}><MessageSquarePlus className="icon" />{canComment ? (pr.local ? 'Transformar em anotação' : 'Transformar em comentário') : pr.local ? 'Incluir nas anotações' : 'Incluir no resumo da revisão'}</Button>}<FixButton f={f} /></div>
     </div>
   );
 }

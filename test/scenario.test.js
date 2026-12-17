@@ -49,3 +49,69 @@ test('cenários de teste: ids estáveis e sem repetição, e listas cortadas', (
   assert.equal(cleanScreen({ name: 'a', route: '', clicks: [], look: '', files: [], kind: 'scenario' }).kind, 'scenario');
   assert.equal(cleanScreen({ name: 'a', route: '', clicks: [], look: '', files: [], kind: 'x' }).kind, undefined);
 });
+
+test('testes: comando de cada ferramenta, só os arquivos da PR e caminhos com espaço', async () => {
+  const { testProjects } = await import('../src/main/testrun.ts');
+  const pkg = (deps, script = 'vitest') => JSON.stringify({ scripts: { test: script }, devDependencies: deps });
+  const projects = [
+    { cwd: 'web', markers: ['package.json'], texts: { 'web/package.json': pkg({ vitest: '1' }) } },
+    { cwd: 'api', markers: ['pyproject.toml'], texts: {} },
+    { cwd: '.', markers: ['go.mod'], texts: {} },
+    { cwd: 'php', markers: ['composer.json'], texts: { 'php/composer.json': '{"require-dev":{"phpunit/phpunit":"10"}}' } },
+    { cwd: 'vazio', markers: ['package.json'], texts: { 'vazio/package.json': pkg({}, 'echo "Error: no test specified" && exit 1') } },
+  ];
+  const tracked = ['web/pnpm-lock.yaml', 'api/tests/test_a.py', 'go.mod', 'pkg/x_test.go', 'php/artisan'];
+  const tests = ['web/src/a b.test.ts', 'api/tests/test_a.py', 'pkg/x_test.go', 'pkg/y_test.go'];
+  const found = testProjects(projects, tracked, tests, new Set(['api']));
+  assert.deepEqual(found.map((p) => [p.cwd, p.all, p.pr]), [
+    ['.', 'go test ./...', 'go test ./pkg'],
+    ['web', 'pnpm test', "pnpm exec vitest run 'src/a b.test.ts'"],
+    ['api', '.venv/bin/python -m pytest', '.venv/bin/python -m pytest tests/test_a.py'],
+    ['php', 'php artisan test', null],
+  ]);
+});
+
+test('correção: trocas conferidas, commit sem mexer no clone e envio sem forçar', async () => {
+  const { applyEdits, buildFix, commitFix } = await import('../src/main/fix.ts');
+  const { pushCommit } = await import('../src/main/git.ts');
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, readFileSync, writeFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  // fora do repositório, trecho ausente ou repetido: recusado
+  const texts = { 'a.js': 'x = 1;\ny = 1;\n' };
+  assert.throws(() => applyEdits([{ file: '../fora.js', find: '', replace: 'x' }], texts), /fora do repositório/);
+  assert.throws(() => applyEdits([{ file: 'a/.git/config', find: '', replace: 'x' }], texts), /fora do repositório/);
+  assert.throws(() => applyEdits([{ file: 'a.js', find: '= 1;', replace: '= 2;' }], texts), /não é única/);
+  assert.throws(() => applyEdits([{ file: 'a.js', find: 'z', replace: '' }], texts), /não bate/);
+  assert.throws(() => applyEdits([{ file: 'b.js', find: 'z', replace: '' }], texts), /não existe/);
+  assert.deepEqual(applyEdits([{ file: './a.js', find: 'y = 1', replace: 'y = 2' }, { file: 'a.js', find: 'x = 1', replace: 'x = 3' }, { file: 'novo.js', find: '', replace: 'n' }], texts), { 'a.js': 'x = 3;\ny = 2;\n', 'novo.js': 'n' });
+
+  const root = mkdtempSync(join(tmpdir(), 'strig-fix-test-')), dir = join(root, 'clone'), remote = join(root, 'remoto.git');
+  const g = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], { encoding: 'utf8' }).trim();
+  try {
+    execFileSync('git', ['init', '-q', '--bare', remote]);
+    execFileSync('git', ['init', '-q', '-b', 'feat', dir]);
+    writeFileSync(join(dir, 'a.js'), 'x = 1;\n');
+    g(dir, 'add', '-A'); g(dir, 'commit', '-qm', 'base'); g(dir, 'push', '-q', remote, 'feat');
+    const sha = g(dir, 'rev-parse', 'HEAD');
+    writeFileSync(join(dir, 'a.js'), 'trabalho não salvo\n'); // o que a pessoa tem na pasta não pode mudar
+    const fix = await buildFix(dir, sha, { possible: true, summary: 's', message: 'm', edits: [{ file: 'a.js', find: 'x = 1', replace: 'x = 2' }] });
+    assert.match(fix.patch, /-x = 1;\n\+x = 2;/);
+    assert.equal((await buildFix(dir, sha, { possible: true, summary: 's', message: 'm', edits: [{ file: 'a.js', find: 'x = 1', replace: 'x = 1' }] })).possible, false);
+    process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 't';
+    process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@t.test';
+    const made = await commitFix(dir, sha, fix.tree, 'Corrige x\n');
+    await pushCommit({ dir }, remote, made, 'feat');
+    assert.equal(g(remote, 'show', 'feat:a.js'), 'x = 2;');
+    assert.equal(g(remote, 'log', '-1', '--format=%s', 'feat'), 'Corrige x');
+    assert.equal(readFileSync(join(dir, 'a.js'), 'utf8'), 'trabalho não salvo\n');
+    assert.equal(g(dir, 'rev-parse', 'HEAD'), sha);
+    // a branch andou no servidor: a outra correção, feita sobre a versão velha, não é enviada
+    const other = await commitFix(dir, sha, fix.tree, 'Outra\n');
+    await assert.rejects(pushCommit({ dir }, remote, other, 'feat'), /Alguém enviou commits/);
+    assert.equal(g(remote, 'rev-parse', 'feat'), made);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

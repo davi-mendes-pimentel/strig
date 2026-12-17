@@ -1,6 +1,6 @@
 import { checkReview } from './pr.ts';
 import { parsePrUrl, place } from '../shared/repo.ts';
-import type { Check, Comment, Discussion, MergeInfo, MergeOptions, PrItem, Preview, ReviewInput, Thread } from '../shared/types.ts';
+import type { Check, Comment, Discussion, MergeInfo, MergeOptions, PrItem, Verdict, Preview, ReviewInput, Thread } from '../shared/types.ts';
 import type { Json, Meta, PrRef } from './types.ts';
 
 const API = 'https://api.github.com';
@@ -43,32 +43,42 @@ async function getAll(path: string, token: string | undefined) {
   return items;
 }
 
+const VERDICT: Record<string, Verdict> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', COMMENTED: 'commented' };
 export function toItem(p: Json): PrItem {
   const { repo, number } = parsePrUrl(p.html_url);
   return { url: p.html_url, repo, number, title: p.title, author: p.user?.login ?? 'desconhecido', draft: !!p.draft, updated: p.updated_at, sha: p.head?.sha };
 }
 
+const PR_FIELDS = 'url title isDraft updatedAt headRefOid author { login } viewerDidAuthor viewerLatestReview { state commit { oid } }';
+const fromGraph = (p: Json): PrItem => ({
+  ...toItem({ html_url: p.url, title: p.title, user: p.author, draft: p.isDraft, updated_at: p.updatedAt, head: { sha: p.headRefOid } }),
+  verdict: VERDICT[p.viewerLatestReview?.state] ?? null, verdictSha: p.viewerLatestReview?.commit?.oid, own: !!p.viewerDidAuthor,
+});
 // ponytail: mostra as 100 PRs mais recentes de cada grupo; paginar se alguém passar disso
 async function searchPrs(qualifier: string, token: string | undefined) {
   const q = `is:pr is:open archived:false sort:updated-desc ${qualifier}`;
-  const { search } = await graphql(
-    `query($q: String!) { search(type: ISSUE, query: $q, first: 100) { issueCount nodes { ... on PullRequest { url title isDraft updatedAt headRefOid author { login } } } } }`,
-    { q }, token);
-  return { total: search.issueCount, items: search.nodes.filter((p: Json) => p?.url).map((p: Json) => toItem({ html_url: p.url, title: p.title, user: p.author, draft: p.isDraft, updated_at: p.updatedAt, head: { sha: p.headRefOid } })) };
+  const { search } = await graphql(`query($q: String!) { search(type: ISSUE, query: $q, first: 100) { issueCount nodes { ... on PullRequest { ${PR_FIELDS} } } } }`, { q }, token);
+  return { total: search.issueCount, items: search.nodes.filter((p: Json) => p?.url).map(fromGraph) };
 }
 
 export async function fetchHome(token?: string) {
   if (!token) throw new Error('Informe o token do GitHub em Configurações.');
-  const [toReview, mine, repos] = await Promise.all([
+  const [toReview, done, mine, repos] = await Promise.all([
     searchPrs('review-requested:@me', token),
+    searchPrs('reviewed-by:@me -author:@me', token),
     searchPrs('author:@me', token),
     getAll('/user/repos?sort=pushed', token),
   ]);
-  return { toReview, mine, repos: repos.map((r) => ({ name: r.full_name, url: r.html_url, private: r.private, defaultBranch: r.default_branch, language: r.language, pushed: r.pushed_at })) };
+  // pedida de novo depois da sua revisão, a PR fica só em "aguardando"
+  const again = new Set(toReview.items.map((p: PrItem) => p.url)), rest = done.items.filter((p: PrItem) => !again.has(p.url));
+  return { toReview, done: { total: done.total - (done.items.length - rest.length), items: rest }, mine, repos: repos.map((r) => ({ name: r.full_name, url: r.html_url, private: r.private, defaultBranch: r.default_branch, language: r.language, pushed: r.pushed_at })) };
 }
 
+// ponytail: as 100 PRs abertas atualizadas mais recentemente; paginar se fizer falta
 export async function fetchRepoPrs(name: string, token?: string) {
-  return (await getAll(`/repos/${name}/pulls?state=open&sort=updated&direction=desc`, token)).map(toItem);
+  const [owner, repo] = name.split('/');
+  const { repository: r } = await graphql(`query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${PR_FIELDS} } } } }`, { owner, repo }, token);
+  return (r?.pullRequests.nodes ?? []).map(fromGraph);
 }
 
 // Só os metadados: diff e código vêm do clone local.

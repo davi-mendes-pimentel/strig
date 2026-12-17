@@ -2,7 +2,7 @@ import { CircleAlert, Folder, GitCommitHorizontal, Inbox, Sparkles } from 'lucid
 import { place } from '../../../shared/repo.ts';
 import type { PrGroup, PrItem } from '../../../shared/types.ts';
 import { api } from '@/lib/api';
-import { ago, plural, STATUS, target } from '@/lib/format';
+import { ago, plural, progressOf, STATUS, target } from '@/lib/format';
 import { repoName, useHome, useSettings } from '@/lib/queries';
 import { openDialog, openItem, useApp } from '@/lib/store';
 import { toast } from '@/lib/toast';
@@ -10,18 +10,19 @@ import { Banner, Empty } from './text';
 import { Chip } from './ui/badge';
 import { Button } from './ui/button';
 
-function PrCard(p: PrItem) {
-  const Icon = STATUS[p.draft ? 'draft' : 'open'][0];
+function PrCard({ own, ...p }: PrItem & { own?: boolean }) {
+  const Icon = STATUS[p.draft ? 'draft' : 'open'][0], { icon: Step, label, cls } = progressOf(p);
   return (
     <button className="card pr-card" onClick={() => openItem(target(p))}>
       <Icon className={`icon ${p.draft ? 'muted' : 'ok'}`} />
       <span><strong>{p.title}</strong><span className="muted">{repoName(p.repo)} #{p.number} · {p.author} · atualizada {ago(p.updated)}</span></span>
+      {!own && <Chip className={cls === 'muted' ? '' : cls}><Step className="icon" />{label}</Chip>}
       {p.reviewed && (p.outdated ? <Chip className="medium"><GitCommitHorizontal className="icon" />Commits novos</Chip> : <Chip><Sparkles className="icon" />Analisada</Chip>)}
     </button>
   );
 }
-const List = ({ title, group, none }: { title: string; group: PrGroup; none: string }) => (
-  <section><h2>{title} ({group.total})</h2>{group.items.length ? <div className="cards">{group.items.map((p) => <PrCard key={`${p.repo}${p.number}`} {...p} />)}</div> : <Empty icon={Inbox} text={none} />}</section>
+const List = ({ title, group, none, own }: { title: string; group: PrGroup; none: string; own?: boolean }) => (
+  <section><h2>{title} ({group.total})</h2>{group.items.length ? <div className="cards">{group.items.map((p) => <PrCard key={`${p.repo}${p.number}`} {...p} own={own || p.own} />)}</div> : <Empty icon={Inbox} text={none} />}</section>
 );
 
 export function Home() {
@@ -41,7 +42,8 @@ export function Home() {
         {home && <>
           {home.notes.map((n) => <Banner text key={n} icon={CircleAlert} info>{n}</Banner>)}
           <List title="Aguardando sua revisão" group={home.toReview} none="Tudo em dia: nenhuma PR aguarda sua revisão." />
-          <List title="Abertas por você" group={home.mine} none="Você não tem PRs abertas." />
+          {home.done.total > 0 && <List title="Revisadas por você" group={home.done} none="" />}
+          <List title="Abertas por você" group={home.mine} none="Você não tem PRs abertas." own />
         </>}
       </div>
     </div>

@@ -121,10 +121,12 @@ export interface Estimate { tokens: number; cost: number | null; fits: boolean; 
 export interface ProgressStep { tool: string; on: string }
 
 // ---------- Listas ----------
-export interface PrItem { url: string; repo: string; number: number; title: string; author: string; draft: boolean; updated: string; sha?: string; reviewed?: string | null; outdated?: boolean }
+// `verdict`: a última revisão sua no servidor, e `verdictSha` o commit em que foi feita. `touched`: você já marcou arquivo ou bloco como visto, ou escreveu rascunho, aqui.
+export type Verdict = 'approved' | 'changes' | 'commented';
+export interface PrItem { url: string; repo: string; number: number; title: string; author: string; draft: boolean; updated: string; sha?: string; reviewed?: string | null; outdated?: boolean; verdict?: Verdict | null; verdictSha?: string; touched?: boolean; own?: boolean }
 export interface PrGroup { total: number; items: PrItem[] }
 export interface RepoItem { name: string; url: string; private: boolean; defaultBranch?: string; language?: string | null; pushed: string }
-export interface Home { toReview: PrGroup; mine: PrGroup; repos: RepoItem[]; notes: string[] }
+export interface Home { toReview: PrGroup; done: PrGroup; mine: PrGroup; repos: RepoItem[]; notes: string[] }
 export interface Branches { total: number; main?: string; items: string[] }
 export interface LocalItems {
   current: string | null;
@@ -210,6 +212,15 @@ export interface Apps { apps: FrontApp[]; previews: Preview[]; fork: boolean }
 export interface AppState { id: string; sha: string; phase: 'copying' | 'starting' | 'running' | 'stopped'; url: string | null; log: string }
 export interface OpenScreen { base: string; route: string; clicks: string[]; width: number }
 export interface Opened { url: string; moved: boolean; missed: string | null }
+
+// ---------- Correção de um apontamento ----------
+// `key` identifica a proposta no motor; `canPush`: dá para enviar à branch da PR (não é código local).
+export interface FixProposal { key: string; possible: boolean; summary: string; message: string; patch: string; canPush: boolean; branch: string; usage: Usage }
+
+// ---------- Testes rodados aqui ----------
+// Um projeto com testes: `all` roda todos; `pr`, só os arquivos de teste que a PR muda (null se ela não muda nenhum daqui).
+export interface TestProject { cwd: string; name: string; all: string; pr: string | null; tests: number }
+export interface TestRun { id: string; sha: string; cwd: string; command: string; scope: 'pr' | 'all'; phase: 'copying' | 'running' | 'done' | 'stopped'; log: string; code: number | null }
 
 // ---------- Cenários de teste da PR ----------
 export interface Scenario {

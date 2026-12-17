@@ -130,6 +130,7 @@ details[open] > summary > .chevron, .file:not(.closed) > .file-head .chevron { t
 .nav-item { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 5px 8px 5px 12px; text-align: left; }
 :is(.nav-item, .tree-file, .ref):hover { background: var(--hover); }
 .nav-item > .icon { margin-top: 2px; color: var(--muted); }
+.nav-item > .icon:is(.ok) { color: var(--green-line); } .nav-item > .icon:is(.bad) { color: var(--red-line); } .nav-item > .icon:is(.warn) { color: var(--amber-line); }
 .nav-item[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
 .nav-text { display: grid; flex: 1; min-width: 0; }
 .nav-title, .nav-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -375,6 +376,9 @@ td.code > .code-text, .src-line > .code-text { cursor: pointer; }
 .impact .ref-file { margin: 4px 0 0; }
 .ref-path { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); direction: rtl; }
 .lead { font-size: 15px; }
+.fix-patch { max-height: 50vh; overflow: auto; padding: 6px 0; background: var(--side); border-radius: 6px; font: 12.5px/19px var(--mono); }
+.fix-patch > div { padding: 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fix-patch .add { background: var(--add-bg); } .fix-patch .del { background: var(--del-bg); } .fix-patch .meta { color: var(--muted); } .fix-patch .hunk-line { color: var(--muted); background: var(--accent-soft); }
 #scenarios-body > .card { margin-bottom: 14px; }
 .scenario.passed { border-left: 4px solid var(--green-line); }
 .scenario.failed { border-left: 4px solid var(--red-line); }
@@ -475,8 +479,10 @@ tr.breach > td:first-child { box-shadow: inset 4px 0 var(--red-line); }
 #screens-body { display: grid; gap: 18px; }
 #screens-body > section { min-width: 0; margin: 0; }
 #screens-body .row { margin: 8px 0; }
-#run-log { max-height: 260px; margin: 8px 0 0; padding: 8px 10px; overflow: auto; background: var(--side); border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-#run-log:empty { display: none; }
+#run-log, #tests-log { max-height: 260px; margin: 8px 0 0; padding: 8px 10px; overflow: auto; background: var(--side); border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#run-log:empty, #tests-log:empty { display: none; }
+.tests-run { display: grid; gap: 8px; } .tests-run > * { margin: 0; } #tests-log { max-height: 420px; }
+#tests-state { display: inline-flex; align-items: center; gap: 4px; }
 .prep { display: grid; gap: 10px; justify-items: start; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .prep > * { max-width: 100%; margin: 0; }
 .prep > :is(details, ol, table, .prep-reply, .prep-problem) { width: 100%; }

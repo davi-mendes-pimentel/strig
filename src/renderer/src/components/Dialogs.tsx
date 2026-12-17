@@ -11,6 +11,7 @@ import { report, toast } from '@/lib/toast';
 import { CommentBody } from './diff/Inline';
 import { pendingActions } from './Infra';
 import { Settings } from './Settings';
+import { FixDialog } from './Fix';
 import { TodoDialog } from './Todos';
 import { Banner, Rich } from './text';
 import { Chip } from './ui/badge';
@@ -31,6 +32,7 @@ export function Dialogs() {
     case 'merge': return <Merge />;
     case 'todo': return <TodoDialog todo={dialog.todo} />;
     case 'dismiss': return <Dismiss finding={dialog.finding} />;
+    case 'fix': return <FixDialog finding={dialog.finding} />;
   }
 }
 

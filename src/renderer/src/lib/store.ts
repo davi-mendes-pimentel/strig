@@ -13,7 +13,7 @@ export const TABS = ['analysis', 'files', 'tests', 'impact', 'security', 'infra'
 export type Tab = (typeof TABS)[number];
 export interface Composer { side: Side; start: number; line: number; editing?: Draft }
 interface FileUi { open?: boolean; rendered?: boolean; shown?: Record<number, number>; peek?: number[]; seenOpen?: Record<string, boolean> }
-export type Dialog = { kind: 'review' | 'domains' | 'lessons' | 'merge' | 'help' | 'settings' } | { kind: 'dismiss'; finding: Finding } | { kind: 'todo'; todo: Partial<Todo> };
+export type Dialog = { kind: 'review' | 'domains' | 'lessons' | 'merge' | 'help' | 'settings' } | { kind: 'dismiss'; finding: Finding } | { kind: 'fix'; finding: Finding } | { kind: 'todo'; todo: Partial<Todo> };
 // Uma tela do painel lateral. `top` é a rolagem dela quando a pessoa foi para outra.
 export type Panel = { id: number; top?: number } & PanelView;
 type PanelView =

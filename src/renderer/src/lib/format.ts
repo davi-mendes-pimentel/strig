@@ -1,5 +1,14 @@
-import { GitBranch, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Laptop, type LucideIcon } from 'lucide-react';
-import type { PrStatus, Target, Usage } from '../../../shared/types.ts';
+import { CircleCheck, CircleDashed, CircleX, Eye, GitBranch, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Laptop, type LucideIcon } from 'lucide-react';
+import type { PrItem, PrStatus, Target, Usage } from '../../../shared/types.ts';
+
+// Onde você está na revisão da PR: o que enviou ao servidor vale mais que o que fez só aqui.
+export function progressOf({ verdict, verdictSha, sha, touched }: PrItem): { icon: LucideIcon; label: string; cls: string } {
+  const newer = !!verdictSha && !!sha && verdictSha !== sha;
+  if (verdict === 'approved') return { icon: CircleCheck, label: newer ? 'Aprovada antes dos commits novos' : 'Aprovada', cls: newer ? 'warn' : 'ok' };
+  if (verdict === 'changes') return { icon: CircleX, label: newer ? 'Mudanças pedidas, com commits novos' : 'Mudanças pedidas', cls: newer ? 'warn' : 'bad' };
+  if (verdict === 'commented' || touched) return { icon: Eye, label: 'Em revisão', cls: '' };
+  return { icon: CircleDashed, label: 'Não acessada', cls: 'muted' };
+}
 
 export const nf = new Intl.NumberFormat('pt-BR');
 export const usd = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 0.1 ? 3 : 2 }).format(n);

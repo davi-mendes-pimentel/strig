@@ -1,7 +1,7 @@
 // Bitbucket Cloud, com as mesmas funções do github.ts. `auth` é { user: e-mail da conta, token: token de API }.
 import { checkReview } from './pr.ts';
 import { parsePrUrl, place } from '../shared/repo.ts';
-import type { Check, Checks, Comment, Discussion, MergeInfo, MergeOptions, PrItem, ReviewInput, InlineComment, Thread, Target } from '../shared/types.ts';
+import type { Check, Checks, Comment, Discussion, MergeInfo, MergeOptions, PrItem, Verdict, ReviewInput, InlineComment, Thread, Target } from '../shared/types.ts';
 import type { Basic, Failure, Json, Meta, PrRef } from './types.ts';
 
 type Auth = Basic | undefined;
@@ -72,10 +72,14 @@ const fullHash = (repo: string, hash: string, auth: Auth, fork?: string) => reme
   });
 });
 
-const ITEM = ['id', 'title', 'draft', 'updated_on', 'author.nickname', 'author.display_name', 'links.html.href', 'source.commit.hash'].map((f) => `values.${f}`).join(',');
-export function toItem(p: Json): PrItem {
+const ITEM = ['id', 'title', 'draft', 'updated_on', 'author.nickname', 'author.display_name', 'author.uuid', 'links.html.href', 'source.commit.hash'].map((f) => `values.${f}`).join(',');
+const MINE = ',values.participants.state,values.participants.user.uuid';
+const VERDICT: Record<string, Verdict> = { approved: 'approved', changes_requested: 'changes' };
+// O Bitbucket não diz em que commit a revisão foi feita.
+export function toItem(p: Json, uuid?: string): PrItem {
   const { repo, number } = parsePrUrl(p.links.html.href);
-  return { url: p.links.html.href, repo, number, title: p.title, author: login(p.author), draft: !!p.draft, updated: p.updated_on, sha: p.source?.commit?.hash };
+  const state = uuid && p.participants?.find((x: Json) => x.user?.uuid === uuid)?.state;
+  return { url: p.links.html.href, repo, number, title: p.title, author: login(p.author), draft: !!p.draft, updated: p.updated_on, sha: p.source?.commit?.hash, ...(uuid && { verdict: VERDICT[state] ?? null, own: p.author?.uuid === uuid }) };
 }
 
 // O Bitbucket não tem uma busca de "aguardando minha revisão" em todos os repositórios: é preciso perguntar a cada um.
@@ -102,18 +106,21 @@ export async function fetchHome(auth: Auth) {
   const newest = (key: string) => (a: Json, b: Json) => String(b[key]).localeCompare(String(a[key]));
   const repos = found.sort(newest('updated_on'));
   const q = enc(`state="OPEN" AND reviewers.uuid="${uuid}"`);
-  const asked = await each(repos.slice(0, REVIEW_REPOS), 'PRs para revisar, por repositório', (r) => getAll(`/repositories/${r.full_name}/pullrequests?q=${q}&pagelen=50&fields=next,${ITEM},values.participants.state,values.participants.user.uuid`, auth));
+  const asked = await each(repos.slice(0, REVIEW_REPOS), 'PRs para revisar, por repositório', (r) => getAll(`/repositories/${r.full_name}/pullrequests?q=${q}&pagelen=50&fields=next,${ITEM}${MINE}`, auth));
   if (repos.length > REVIEW_REPOS) notes.push(`"Aguardando sua revisão" olha os ${REVIEW_REPOS} repositórios com atividade mais recente, de ${repos.length}.`);
   // quem já aprovou ou pediu mudanças continua na lista de revisores; aqui só interessa o que falta
-  const toReview = asked.filter((p) => !p.participants?.some((x: Json) => x.user?.uuid === uuid && x.state));
-  const group = (list: Json[]) => ({ total: list.length, items: list.map(toItem).sort(newest('updated')) });
+  const decided = (p: Json) => p.participants?.some((x: Json) => x.user?.uuid === uuid && x.state);
+  const group = (list: Json[]) => ({ total: list.length, items: list.map((p) => toItem(p, uuid)).sort(newest('updated')) });
   return {
-    toReview: group(toReview), mine: group(mine), notes,
+    toReview: group(asked.filter((p) => !decided(p))), done: group(asked.filter(decided)), mine: group(mine), notes,
     repos: repos.map((r) => ({ name: `bitbucket:${r.full_name}`, url: place(`bitbucket:${r.full_name}`).url, private: r.is_private, defaultBranch: r.mainbranch?.name, language: r.language, pushed: r.updated_on })),
   };
 }
 
-export const fetchRepoPrs = async (repo: string, auth: Auth) => (await getAll(`${root(repo)}/pullrequests?state=OPEN&sort=-updated_on&pagelen=50&fields=next,${ITEM}`, auth)).map(toItem);
+export async function fetchRepoPrs(repo: string, auth: Auth) {
+  const [{ uuid }, list] = await Promise.all([auth ? me(auth) : { uuid: undefined }, getAll(`${root(repo)}/pullrequests?state=OPEN&sort=-updated_on&pagelen=50&fields=next,${ITEM}${MINE}`, auth)]);
+  return list.map((p) => toItem(p, uuid));
+}
 
 const STATES: Record<string, string> = { OPEN: 'open', MERGED: 'merged', DECLINED: 'closed', SUPERSEDED: 'closed' };
 export async function fetchPrMeta(pr: Target, auth: Auth): Promise<Meta> {

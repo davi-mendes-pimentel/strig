@@ -12,6 +12,8 @@ import { chatTask, cleanTurns, failureTask } from './chat.ts';
 import { findApps, startApp, type News } from './preview.ts';
 import { assertLocal, cleanScreen, isLocalPage, mask, MAX_ROUNDS, prepTask, runCommand, surroundings, toRound, toUndo } from './scenario.ts';
 import { scenariosTask, toScenarios } from './scenarios.ts';
+import { findTests, runTests } from './testrun.ts';
+import { buildFix, commitFix, fixTask } from './fix.ts';
 import { closeScreen, measureScreen, openScenario, openScreen } from './screen.ts';
 import { infraFacts, infraText } from './infra.ts';
 import { createHosts } from './hosts.ts';
@@ -29,7 +31,7 @@ import { checkSources, diffSources, install, mergeSources, uninstall } from './s
 import { createStore, toMarkdown } from './store.ts';
 import { carryChores, carryFindings, carryGoals, mergeReview, unchanged } from './update.ts';
 import type { CallName, Calls, Events } from '../shared/api.ts';
-import type { AppState, Loc, Pr, Prefs, Prep, PrepCommand, PrItem, Review, SecretName, Settings, Target, Theme } from '../shared/types.ts';
+import type { AppState, Loc, TestRun, Pr, Prefs, Prep, PrepCommand, PrItem, Review, SecretName, Settings, Target, Theme } from '../shared/types.ts';
 import type { Plan } from './conflicts.ts';
 import type { Inspector } from './inspect.ts';
 import type { Answer, AskOptions, Clone, Host, Json, Log, Meta, OpenPr, Source, SourceTexts, Task, Work } from './types.ts';
@@ -120,13 +122,14 @@ handle('setSettings', async (values) => {
   return status();
 });
 const markReviewed = (items: PrItem[]) => Promise.all(items.map(async (i) => {
-  const saved = await store.loadReview(i);
-  return { ...i, reviewed: saved?.date ?? null, outdated: !!saved && !!i.sha && !saved.sha.startsWith(i.sha) };
+  const [saved, state] = await Promise.all([store.loadReview(i), store.readState(i)]);
+  const touched = !!(Object.keys(state.viewed ?? {}).length || state.seen?.length || state.drafts?.length);
+  return { ...i, reviewed: saved?.date ?? null, outdated: !!saved && !!i.sha && !saved.sha.startsWith(i.sha), touched };
 }));
 handle('home', async () => {
   const { failed, ...home } = await fetchHome();
   home.notes.unshift(...failed.map((f) => `As listas do ${f.name} não carregaram. ${friendlyError(f.error)}`));
-  for (const group of [home.toReview, home.mine]) group.items = await markReviewed(group.items);
+  for (const group of [home.toReview, home.done, home.mine]) group.items = await markReviewed(group.items);
   return home;
 });
 handle('repoPrs', async (repo) => {
@@ -232,6 +235,7 @@ handle('load', async (target) => {
   if (id === loadId) {
     pr = loaded;
     if (preview && preview.state.id !== loaded.id) stopPreview(); // a prévia é da PR aberta
+    if (testing && testing.state.id !== loaded.id) stopTests(); // e os testes também
   }
   return { ...loaded, guides: Object.keys(loaded.guides), status: loaded.state, state: await store.readState(item), saved: saved && { ...saved, stale: saved.sha !== loaded.sha } };
 });
@@ -716,6 +720,68 @@ handle('prepUndo', async (id, key) => {
 });
 handle('prepCancel', () => void preparing?.abort());
 
+// ---------- Correção de um apontamento ----------
+let fixing: AbortController | undefined;
+const fixes = new Map<string, { id: string; sha: string; tree: string }>();
+handle('fixFinding', async (id, raw, model, explore) => {
+  const target = current(id);
+  if (fixing) throw new Error('Já há uma correção sendo preparada.');
+  const text = (v: unknown) => String(v ?? '').slice(0, 20_000), line = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
+  const f = { ...raw, file: text(raw?.file), title: text(raw?.title), detail: text(raw?.detail), suggestion: text(raw?.suggestion), line: line(raw?.line), end: line(raw?.end) };
+  const mine = (fixing = new AbortController());
+  const copy = explore && !(await provider()).useApi ? await inspectorOf(id).api.borrow() : undefined;
+  try {
+    const [source] = Object.values(await readSources(target.dir, target.sha, [f.file]));
+    const { review, usage } = await askClaude(fixTask(target, f, source, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('fixProgress', step)) }).catch((e) => {
+      throw mine.signal.aborted ? new Error('Cancelado.') : e;
+    });
+    const built = await buildFix(target.dir, target.sha, review);
+    const key = createHash('sha256').update(`${target.sha}${built.patch}${Math.random()}`).digest('hex').slice(0, 16);
+    if (built.tree) fixes.set(key, { id, sha: target.sha, tree: built.tree });
+    return { key, possible: built.possible, summary: built.summary, message: built.message, patch: built.patch, canPush: !target.local && !!target.headRepo, branch: target.head, usage };
+  } finally {
+    fixing = undefined;
+    await copy?.giveBack();
+  }
+});
+handle('cancelFix', () => void fixing?.abort());
+// Cria o commit sobre a versão da PR que o Claude leu e o envia sem forçar: se a branch andou, o servidor recusa.
+handle('pushFix', async (id, key, message) => {
+  const target = current(id), fix = fixes.get(String(key));
+  if (!fix || fix.id !== id) throw new Error('Esta correção não está mais disponível. Peça de novo.');
+  if (target.local || !target.headRepo) throw new Error('Código local não tem PR para atualizar. Copie o patch.');
+  if (fix.sha !== target.sha) throw new Error('A PR mudou desde que a correção foi feita. Recarregue e peça de novo.');
+  if (typeof message !== 'string' || !message.trim()) throw new Error('Escreva a mensagem do commit.');
+  const sha = await commitFix(target.dir, fix.sha, fix.tree, message.slice(0, 5000));
+  await pushCommit(target, target.from ?? target.remote, sha, target.head, gitAuth(target.repo));
+  fixes.delete(String(key));
+  return { sha };
+});
+
+// ---------- Testes ----------
+let testing: { state: TestRun; stop: () => Promise<void> } | undefined;
+handle('testProjects', (id) => findTests(current(id)));
+handle('testRun', () => testing?.state ?? null);
+handle('runTests', async (id, cwd, scope, command, env) => {
+  const target = current(id);
+  if (testing && testing.state.phase !== 'done' && testing.state.phase !== 'stopped') throw new Error('Já há testes rodando. Interrompa antes de rodar outros.');
+  const known = (await findTests(target)).find((p) => p.cwd === cwd);
+  if (!known || typeof command !== 'string' || !command.trim()) throw new Error('Projeto ou comando inválido.');
+  const mine = runTests(target, { id, sha: target.sha, cwd, scope: scope === 'pr' ? 'pr' : 'all', command }, env === true, (state) => {
+    if (testing === job) job.state = state;
+    tell('testsChanged', state);
+  });
+  const job = { state: { id, sha: target.sha, cwd, scope, command, phase: 'copying', log: '', code: null } as TestRun, stop: mine.stop };
+  testing = job;
+  return job.state;
+});
+const stopTests = () => {
+  const old = testing;
+  testing = undefined; // sem isto, cada pedido para sair esperaria de novo pelos mesmos testes
+  return track(old?.stop());
+};
+handle('stopTests', () => void testing?.stop());
+
 // ---------- Cenários de teste ----------
 let finding: AbortController | undefined;
 handle('scenarios', (id) => store.readScenarios(current(id)));
@@ -932,6 +998,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('will-quit', (e) => {
   closeInspector();
   stopPreview();
+  stopTests();
   preparing?.abort();
   if (!cleaning.size) return;
   e.preventDefault();

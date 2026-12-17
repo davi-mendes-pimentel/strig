@@ -1,10 +1,10 @@
-import { Archive, BookMarked, ChevronRight, FilePen, Folder, FolderPlus, GitBranch, GitCommitHorizontal, History, House, Inbox, Keyboard, Laptop, ListTodo, Lock, type LucideIcon, Moon, RefreshCw, Search, Settings, Sparkles, StickyNote, Sun, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { Archive, BookMarked, CircleCheck, ChevronRight, FilePen, Folder, FolderPlus, GitBranch, GitCommitHorizontal, History, House, Inbox, Keyboard, Laptop, ListTodo, Lock, type LucideIcon, Moon, RefreshCw, Search, Settings, Sparkles, StickyNote, Sun, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, type ReactNode, use, useState } from 'react';
 import { PLACES, place } from '../../../shared/repo.ts';
 import type { LocalRepo, PrGroup, PrItem, RepoItem, SavedItem, Target } from '../../../shared/types.ts';
 import { api } from '@/lib/api';
-import { ago, errorText, plural, same, STATUS, target } from '@/lib/format';
+import { ago, errorText, plural, progressOf, same, STATUS, target } from '@/lib/format';
 import { isPrUrl, qc, refreshLists, repoName, useHome, useLocal, useSaved, useSettings, useTodos } from '@/lib/queries';
 import { goHome, openDialog, openItem, useApp } from '@/lib/store';
 import { report, toast } from '@/lib/toast';
@@ -20,17 +20,18 @@ const Query = createContext(''); // o que está no campo de filtro, em minúscul
 const matches = (q: string, ...texts: (string | undefined)[]) => !q || texts.join(' ').toLowerCase().includes(q);
 const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => <p className={`nav-note ${error ? 'error' : ''}`}>{children}</p>;
 
-interface Item { item: Target; icon: LucideIcon; title: string; sub?: string; badge?: ReactNode }
-function NavItem({ item, icon: Icon, title, sub, badge }: Item) {
+interface Item { item: Target; icon: LucideIcon; iconClass?: string; title: string; sub?: string; badge?: ReactNode }
+function NavItem({ item, icon: Icon, iconClass = '', title, sub, badge }: Item) {
   const current = useApp((s) => same(item, s.pr));
   return (
     <button className="nav-item" title={sub ? `${title}\n${sub}` : title} aria-current={current ? 'page' : undefined} onClick={() => openItem(item)}>
-      <Icon className="icon" /><span className="nav-text"><span className="nav-title">{title}</span>{sub && <span className="nav-sub">{sub}</span>}</span>{badge}
+      <Icon className={`icon ${iconClass}`} /><span className="nav-text"><span className="nav-title">{title}</span>{sub && <span className="nav-sub">{sub}</span>}</span>{badge}
     </button>
   );
 }
-const prItem = (p: PrItem, showRepo: boolean): Item => ({
-  item: target(p), icon: STATUS[p.draft ? 'draft' : 'open'][0], title: p.title, sub: `${showRepo ? `${repoName(p.repo)} ` : ''}#${p.number} · ${p.author}`,
+// Nas PRs dos outros, o ícone diz onde você está na revisão; nas suas, se é rascunho.
+const prItem = (p: PrItem, showRepo: boolean, own = !!p.own): Item => ({
+  item: target(p), icon: own ? STATUS[p.draft ? 'draft' : 'open'][0] : progressOf(p).icon, iconClass: own ? '' : progressOf(p).cls, title: p.title, sub: `${showRepo ? `${repoName(p.repo)} ` : ''}#${p.number} · ${p.author}${own ? '' : ` · ${progressOf(p).label}`}`,
   badge: p.reviewed && (p.outdated ? <span className="badge-icon warn" title={`Commits novos desde a análise (${ago(p.reviewed)})`}><GitCommitHorizontal className="icon" /></span> : <span className="badge-icon" title={`Analisada ${ago(p.reviewed)}`}><Sparkles className="icon" /></span>),
 });
 
@@ -57,9 +58,9 @@ function Items({ list, none }: { list: Item[]; none: string }) {
 }
 const hitsIn = (q: string, list: Item[]) => list.filter((i) => matches(q, i.title, i.sub)).length;
 
-function PrSection({ id, icon, title, group, none }: { id: string; icon: LucideIcon; title: string; group: PrGroup; none: string }) {
+function PrSection({ id, icon, title, group, none, own }: { id: string; icon: LucideIcon; title: string; group: PrGroup; none: string; own?: boolean }) {
   const q = use(Query);
-  const list = group.items.map((p) => prItem(p, true));
+  const list = group.items.map((p) => prItem(p, true, own));
   return (
     <Section id={id} icon={icon} title={title} count={group.total} hits={hitsIn(q, list)}>
       <Items list={list} none={none} />
@@ -186,7 +187,8 @@ export function Sidebar() {
         <Query value={filter.trim().toLowerCase()}>
           {home && connected.length > 0 && <>
             <PrSection id="review" icon={Inbox} title="Aguardando sua revisão" group={home.toReview} none="Nenhuma PR aguarda sua revisão." />
-            <PrSection id="mine" icon={UserRound} title="Abertas por você" group={home.mine} none="Você não tem PRs abertas." />
+            <PrSection id="done" icon={CircleCheck} title="Revisadas por você" group={home.done} none="Nenhuma PR aberta que você já revisou." />
+            <PrSection id="mine" icon={UserRound} title="Abertas por você" group={home.mine} none="Você não tem PRs abertas." own />
           </>}
           <Todos />
           <Notes />

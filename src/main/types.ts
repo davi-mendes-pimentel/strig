@@ -53,7 +53,7 @@ export type PrRef = Target & { number: number; sha: string };
 
 // Cada provedor exporta estas funções; `auth` é a credencial dele.
 export interface Host {
-  fetchHome(auth: Auth): Promise<{ toReview: PrGroup; mine: PrGroup; repos: RepoItem[]; notes?: string[] }>;
+  fetchHome(auth: Auth): Promise<{ toReview: PrGroup; done: PrGroup; mine: PrGroup; repos: RepoItem[]; notes?: string[] }>;
   fetchRepoPrs(repo: string, auth: Auth): Promise<PrItem[]>;
   fetchBranches(repo: string, auth: Auth): Promise<Branches>;
   fetchPrMeta(ref: Target, auth: Auth): Promise<Meta>;
