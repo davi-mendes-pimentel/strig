@@ -45,7 +45,7 @@ TypeScript, com React 19, Tailwind e componentes shadcn/ui, compilado pelo elect
 - **Commit a commit**: no seletor de mudanças, escolha um commit da PR. Dá para comentar nas linhas que ainda existem na versão atual.
 - **Diff mais limpo**: "Ocultar espaços" esconde linhas em que só o espaço mudou (em Python, YAML e afins, só o do fim da linha). Trechos de 3 linhas ou mais que só mudaram de lugar ficam em cinza, com a origem e o destino.
 - **Notas**: selecione um trecho e escolha "Anotar", como num PDF: o trecho fica grifado, a nota aparece logo abaixo e todas ficam listadas no menu. Como os TODOs, acompanham o código e ficam só nesta máquina.
-- **Perguntar**: conversa com o Claude sobre a PR ou um trecho selecionado. Fica salva na sua máquina com a PR.
+- **Perguntar**: conversa com o Claude sobre a PR ou um trecho selecionado. Fica salva na sua máquina com a PR. "Gerar comentário" transforma o que a conversa concluiu num comentário seu para o autor: abre como rascunho nas linhas de que ele trata, para você editar antes de enviar com a revisão. Se não é sobre linhas do diff, entra no resumo da revisão (em código local, nas anotações). Gerar de novo sem continuar a conversa traz o mesmo texto, sem gastar o plano.
 - **Checks**: clique no estado dos checks para ver cada um, o log dos que rodam no GitHub Actions ou no Bitbucket Pipelines e uma explicação da falha.
 - **Histórico**: no cartão do símbolo ou da seleção, mostra quem escreveu as linhas, quando e em que PR.
 - **Mesclar**: mostra o que ainda está pendente e mescla pelo método que o repositório permite. Se chegaram commits depois da versão que você abriu, o merge é recusado. A branch não é apagada.
@@ -183,6 +183,8 @@ O app também envia `CLAUDE.md`, `.claude/CLAUDE.md` e `AGENTS.md` como texto, l
 "Propor resolução" envia os trechos em conflito com o código em volta e os títulos dos commits de cada lado; com "Consultar o repositório" marcado, o Claude também pode ler o resto do código.
 
 "Corrigir com o Claude" envia o problema, o título e o diff da PR, e o Claude pode ler o repositório. Ele não escreve nada: quem aplica as trocas é o app, que recusa caminhos fora do repositório.
+
+"Gerar comentário" envia a descrição, o diff e a conversa, sem acesso ao repositório.
 
 "Perguntar" envia o diff, o resumo da análise, a conversa e o trecho escolhido; com "Consultar o repositório" marcado, o Claude também pode ler o resto do código. "Explicar a falha" envia o trecho do log em volta do erro e o diff. A análise envia também os aprendizados do repositório e os nomes de variáveis de ambiente e bibliotecas detectados. Valores de variáveis só vão se estiverem no próprio diff.
 

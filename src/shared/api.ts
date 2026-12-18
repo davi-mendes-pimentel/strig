@@ -67,6 +67,7 @@ export interface Calls {
   applyConflicts(id: string, picks: Record<number, Decision>, answer: Resolution | null, edited: number[]): Applied;
   pushConflicts(id: string): void;
   chat(id: string, turns: Question[], model: string, explore: boolean): { answer: string; refs: Ref[]; usage: Usage };
+  chatComment(id: string, turns: Question[], model: string): { body: string; file: string; start: number | null; line: number | null; usage: Usage };
   history(id: string, loc: Loc): BlameCommit[];
   exportKnowledge(markdown: boolean): { path: string; repos: number; reviews: number } | null;
   importKnowledge(): { repos: number; reviews: number } | null;
@@ -113,7 +114,7 @@ export type Api = { [K in CallName]: (...args: Parameters<Calls[K]>) => Promise<
 const NAMES: Record<CallName, true> = {
   getSettings: true, setSettings: true, home: true, repoPrs: true, branches: true, savedReviews: true, removeReview: true, getDomains: true, setDomains: true, getLessons: true, setLessons: true, addLesson: true, pickClone: true, load: true,
   discussion: true, submitReview: true, comment: true, reply: true, resolve: true, saveState: true, file: true, changes: true, head: true, commit: true, infra: true, apps: true, startApp: true, stopApp: true, appState: true, openScreen: true, measure: true, preps: true, prepStart: true, prepRun: true, prepReply: true, prepUndo: true, prepCancel: true, prepOpen: true, fixFinding: true, cancelFix: true, pushFix: true, testProjects: true, runTests: true, stopTests: true, testRun: true, scenarios: true, findScenarios: true, cancelScenarios: true, getTodos: true, setTodos: true,
-  checks: true, checkLog: true, explainCheck: true, mergeInfo: true, merge: true, localList: true, addLocal: true, conflicts: true, resolveConflicts: true, applyConflicts: true, pushConflicts: true, chat: true, history: true,
+  checks: true, checkLog: true, explainCheck: true, mergeInfo: true, merge: true, localList: true, addLocal: true, conflicts: true, resolveConflicts: true, applyConflicts: true, pushConflicts: true, chat: true, chatComment: true, history: true,
   exportKnowledge: true, importKnowledge: true, inspect: true, references: true, readCode: true, explain: true, cancelExplain: true, impact: true, topic: true, leaks: true, research: true,
   getSources: true, saveSources: true, importSources: true, installServer: true, uninstallServer: true, getPrefs: true, setPrefs: true, estimate: true, analyze: true, cancel: true,
 };

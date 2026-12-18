@@ -8,7 +8,7 @@ import icon from '../../build/icon.png?asset';
 import { analyzeWithClaudeCode, findClaudeCode } from './claude-code.ts';
 import { cleanAnswer, commitResolution, conflictHistory, findConflicts, findUnmerged, report, resolveFiles, resolveTask, writeResolution } from './conflicts.ts';
 import { blame, checkClone, diffCommit, diffPaths, diffPr, diffSince, ensureCommits, findClone, git, grepWord, listCommits, listFiles, mergeBase, pushCommit, readGuides, readSources, snapshot } from './git.ts';
-import { chatTask, cleanTurns, failureTask } from './chat.ts';
+import { chatTask, cleanTurns, commentTask, failureTask } from './chat.ts';
 import { findApps, startApp, type News } from './preview.ts';
 import { assertLocal, cleanScreen, isLocalPage, mask, MAX_ROUNDS, prepTask, runCommand, surroundings, toRound, toUndo } from './scenario.ts';
 import { scenariosTask, toScenarios } from './scenarios.ts';
@@ -883,6 +883,12 @@ handle('chat', async (id, turns, model, explore) => {
   const clean = cleanTurns(turns);
   const saved = await store.loadReview(current(id));
   const { review, usage } = await askFromPanel(id, JSON.stringify(['chat', clean, model, explore]), model, (target, _api, root) => chatTask(target, saved?.review, clean, root), explore);
+  return { ...review, usage };
+});
+handle('chatComment', async (id, turns, model) => {
+  const clean = cleanTurns(turns);
+  if (!clean.some((t) => t.answer)) throw new Error('Converse com o Claude antes de gerar o comentário.');
+  const { review, usage } = await askFromPanel(id, JSON.stringify(['comment', clean, model]), model, (target) => commentTask(target, clean));
   return { ...review, usage };
 });
 handle('history', async (id, loc) => {

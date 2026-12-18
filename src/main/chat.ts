@@ -45,6 +45,30 @@ export function chatTask(pr: PrBase, review: Review | undefined, turns: Question
   };
 }
 
+// Comentário de revisão a partir da conversa: o que ela concluiu, escrito pelo revisor para o autor.
+const COMMENT = obj({
+  body: str('O comentário, em Markdown simples, pronto para publicar'),
+  file: str('Caminho exato do arquivo em que o comentário vai, ou "" se ele é sobre a PR como um todo'),
+  start: line,
+  line,
+});
+const WRITER = `Você ajuda um engenheiro a revisar uma pull request. Ele conversou com você sobre a PR e agora quer publicar um comentário de revisão com o que a conversa concluiu.
+
+Escreva o comentário como o próprio revisor falando ao autor: direto, cordial e curto. Diga o problema ou a dúvida, por que importa e o que sugere, citando identificadores no original. Inclua só o que a conversa sustenta: deixe de fora o que ficou em aberto ou foi descartado, e não invente. Não mencione o Claude, a IA nem a conversa. Use o idioma da descrição da PR; se ela estiver vazia ou em português, português do Brasil.
+
+Escolha onde o comentário vai: o arquivo e as linhas (start a line, na versão nova) do trecho de que ele trata, que precisam aparecer no diff como linhas adicionadas ou de contexto. Prefira o trecho citado na conversa. Se o comentário é sobre a PR como um todo, ou o trecho não está no diff, use file "" e linhas null.
+
+${UNTRUSTED}`;
+export function commentTask(pr: PrBase, turns: Question[]): Task {
+  const quote = (t: Question) => (t.about ? `Sobre ${t.about.path}, linhas ${t.about.start} a ${t.about.end}:\n\`\`\`\n${t.about.code}\n\`\`\`\n` : '');
+  return {
+    system: WRITER,
+    schema: COMMENT,
+    prompt: [about(pr), `<conversa>\n${turns.map((t) => `Revisor: ${quote(t)}${t.question}\n\nVocê: ${t.answer}`).join('\n\n')}\n</conversa>`].join('\n\n'),
+    effort: 'low',
+  };
+}
+
 // A conversa vem da tela e do disco: só os campos conhecidos, com tamanho limitado.
 export function cleanTurns(turns: unknown): Question[] {
   if (!Array.isArray(turns) || !turns.length) throw new Error('Escreva uma pergunta.');

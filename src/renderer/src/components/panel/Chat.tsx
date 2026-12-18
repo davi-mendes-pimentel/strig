@@ -1,11 +1,12 @@
 // Conversa com o Claude sobre a PR. Fica no estado dela: continua lá ao reabrir. O trecho em discussão vai junto com a pergunta.
-import { LoaderCircle, Send } from 'lucide-react';
+import { LoaderCircle, MessageSquarePlus, Send } from 'lucide-react';
+import { linesAt } from '../../../../shared/patch.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from '../../../../shared/types.ts';
 import { api } from '@/lib/api';
 import { errorText, stepText } from '@/lib/format';
 import { exploreNow, modelNow } from '@/lib/queries';
-import { patchPanel, updateWork, useApp } from '@/lib/store';
+import { closePanel, diffOf, goToFile, openComposer, patchPanel, updateWork, useApp } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { Prose } from '../text';
 import { Button } from '../ui/button';
@@ -16,14 +17,40 @@ const IDEAS = ['O que pode quebrar em produção?', 'Que casos de borda não for
 const NONE: Turn[] = [];
 const setQuestion = (question: string) => useApp.setState({ question });
 
+// O Claude escreve o comentário e escolhe as linhas; o app confere se elas estão no diff da PR. Nada é publicado: vira rascunho, ou entra no resumo da revisão.
+async function placeComment(r: { body: string; file: string; start: number | null; line: number | null }) {
+  const diff = diffOf(useApp.getState()), file = diff.files.find((f) => f.path === r.file), hunks = diff.prHunks[r.file] ?? [];
+  const line = r.line ?? 0, start = r.start && r.start <= line ? r.start : line;
+  const at = !file || !(line > 0) ? 0 : linesAt(hunks, 'RIGHT', start, line) ? start : linesAt(hunks, 'RIGHT', line, line) ? line : 0;
+  if (file && at) {
+    openComposer(file, { side: 'RIGHT', start: at, line }, r.body);
+    closePanel(); // a conversa continua salva; "Perguntar" a reabre
+    return goToFile(file, line);
+  }
+  const where = r.file ? `\`${r.file}${r.line ? `:${r.line}` : ''}\`: ` : '';
+  updateWork((w) => ({ ...w, body: [w.body, where + r.body].filter(Boolean).join('\n\n') }));
+  toast(useApp.getState().pr?.local ? 'Comentário incluído nas suas anotações.' : 'Comentário incluído no resumo da sua revisão, porque não é sobre linhas do diff.');
+}
+
 export function Chat({ entry }: { entry: Of<'chat'> }) {
   const pr = useApp((s) => s.pr)!, log = useApp((s) => s.work.chat) ?? NONE, question = useApp((s) => s.question), step = useApp((s) => s.panelStep);
-  const [waiting, setWaiting] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<string | null>(null), [writing, setWriting] = useState(false);
   const turns = useRef<HTMLDivElement>(null), { quote } = entry;
   useEffect(() => void turns.current?.lastElementChild?.scrollIntoView({ block: waiting ? 'nearest' : 'start' }), [log, waiting]);
 
+  async function comment() {
+    if (waiting || writing || !log.length) return;
+    setWriting(true);
+    try {
+      await placeComment(await api.chatComment(pr.id, log, modelNow()));
+    } catch (e) {
+      toast(errorText(e), true);
+    } finally {
+      setWriting(false);
+    }
+  }
   async function ask(text: string) {
-    if (waiting) return;
+    if (waiting || writing) return;
     if (!text.trim()) return document.getElementById('chat-input')?.focus();
     const turn = { question: text.trim(), ...(quote && { about: quote }) };
     setWaiting(turn.question);
@@ -50,12 +77,14 @@ export function Chat({ entry }: { entry: Of<'chat'> }) {
           <p className="muted">O Claude recebe o diff, a análise e esta conversa. Cada pergunta envia tudo de novo e gasta do limite do seu plano.</p>
           <div className="row">{IDEAS.map((q) => <Button key={q} onClick={() => ask(q)}>{q}</Button>)}</div>
         </>}
+        {writing && <div className="row"><LoaderCircle className="icon spin" /><p className="muted" role="status">O Claude está escrevendo o comentário…</p></div>}
         {waiting && <article><div className="question"><p className="plain">{waiting}</p></div><div className="row"><LoaderCircle className="icon spin" /><p className="muted" role="status">O Claude está {step ? stepText(step) : 'pensando…'}</p></div></article>}
       </div>
       <div className="ask">
         {quote && <div className="quote"><div className="comment-head"><span className="path">{quote.path}:{quote.start}{quote.end > quote.start ? ` a ${quote.end}` : ''}</span><span className="spacer" /><Button variant="link" onClick={() => patchPanel(entry.id, { quote: null })}>Tirar</Button></div><pre>{quote.code.split('\n').slice(0, 6).join('\n')}</pre></div>}
         <Textarea id="chat-input" autoFocus rows={3} placeholder="Pergunte sobre a PR. Ctrl+Enter envia." aria-label="Pergunta" value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ask(question)} />
-        <div className="row"><Button variant="primary" disabled={!!waiting} onClick={() => ask(question)}><Send className="icon" />Perguntar</Button>
+        <div className="row"><Button variant="primary" disabled={!!waiting || writing} onClick={() => ask(question)}><Send className="icon" />Perguntar</Button>
+          {(pr.number || pr.local) && log.length > 0 && <Button disabled={!!waiting || writing} title="O Claude resume a conversa num comentário seu, que abre como rascunho para você editar" onClick={comment}><MessageSquarePlus className="icon" />Gerar comentário</Button>}
           <Button onClick={() => log.length && !waiting && confirm('Apagar esta conversa?') && updateWork((w) => ({ ...w, chat: [] }))}>Limpar conversa</Button></div>
       </div>
     </div>
