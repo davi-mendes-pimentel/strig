@@ -1,5 +1,6 @@
 // Lógica pura do diff, sem DOM.
 import type { Finding, Goal, Hunk, Level, Line, Moved, Part, PrFile, Share, Side } from './types.ts';
+import { tr } from './i18n.ts';
 
 // hunks: [{ oldStart, newStart, section, lines: [{ type: 'ctx'|'add'|'del', text, old?, new? }] }]
 export function parsePatch(patch?: string): Hunk[] {
@@ -113,7 +114,7 @@ export function groupByDomain<F extends { path: string }>(files: F[], domains: {
     own.forEach((f) => left.delete(f.path));
     return { name: d.name, attention: d.attention, dirs: [], files: [...new Set(own)] };
   }).filter((g) => g.files.length);
-  if (left.size) groups.push({ name: 'Outros arquivos', dirs: [], files: [...left.values()] });
+  if (left.size) groups.push({ name: tr('Outros arquivos'), dirs: [], files: [...left.values()] });
   return groups;
 }
 

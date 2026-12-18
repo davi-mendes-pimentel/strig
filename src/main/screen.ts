@@ -3,6 +3,7 @@ import { BrowserWindow, shell } from 'electron';
 import { screenUrl } from './preview.ts';
 import type { Measured, OpenScreen, Opened, PrepLogin, PrepOpened } from '../shared/types.ts';
 import type { Json } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 let win: BrowserWindow | undefined, shownRepo: string | undefined;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -38,7 +39,7 @@ function createWindow(repo: string) {
   });
   mine.on('page-title-updated', (e, title) => {
     e.preventDefault();
-    mine.setTitle(`Prévia: ${title}`);
+    mine.setTitle(tr('Prévia: {title}', { title }));
   });
   page.session.setPermissionRequestHandler((_page, _name, answer) => answer(false));
   page.session.removeAllListeners('will-download').on('will-download', (e) => e.preventDefault());
@@ -60,7 +61,7 @@ async function answering(url: string) {
     if (await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60_000) }).then((r) => r.body?.cancel().then(() => true) ?? true, () => false)) return;
     await sleep(500);
   }
-  throw new Error(`Nada respondeu em ${new URL(url).origin}.`);
+  throw new Error(tr('Nada respondeu em {origin}.', { origin: new URL(url).origin }));
 }
 
 // Roda dentro da página: o que passa da largura e o que o navegador registrou ao carregar.
@@ -105,7 +106,7 @@ async function visit({ repo, base, route }: Visit, width: number, mine: number) 
   if (width) await page.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width, height: 0, deviceScaleFactor: 0, mobile: width < 600 });
   else await page.debugger.sendCommand('Emulation.clearDeviceMetricsOverride');
   await page.loadURL(url).catch((e) => {
-    if (e.code !== 'ERR_ABORTED') throw new Error(`A página não abriu: ${e.code ?? e.message}.`); // ERR_ABORTED: a própria página navegou
+    if (e.code !== 'ERR_ABORTED') throw new Error(tr('A página não abriu: {v0}.', { v0: e.code ?? e.message })); // ERR_ABORTED: a própria página navegou
   });
   return { url, page, current: () => !w.isDestroyed() && mine === turn };
 }
@@ -157,7 +158,7 @@ export async function openScenario({ login, clicks, width, ...where }: OpenScree
   let code = 0;
   const onStatus = (_e: unknown, _url: string, status: number) => void (code = status);
   const seen = async (at: Visited, problem: string | null): Promise<PrepOpened> => {
-    if (!at.current()) throw new Error('Outra tela foi aberta no lugar desta.');
+    if (!at.current()) throw new Error(tr('Outra tela foi aberta no lugar desta.'));
     return { url: at.page.getURL(), problem, text: await at.page.executeJavaScript('document.body.innerText.slice(0, 3000)').catch(() => '') };
   };
   const { webContents } = createWindow(where.repo);
@@ -174,25 +175,25 @@ export async function openScenario({ login, clicks, width, ...where }: OpenScree
           done = new URL(at.page.getURL()).origin === origin && (await at.page.executeJavaScript(`(${fillField})(${JSON.stringify(label)}, ${JSON.stringify(value)})`).catch(() => false));
           if (!done) await sleep(250);
         }
-        if (!done) return await seen(at, `Na tela de login, não encontrei o campo "${label}".`);
+        if (!done) return await seen(at, tr('Na tela de login, não encontrei o campo "{label}".', { label }));
       }
       const missed = await press(at, [login.submit]);
-      if (missed) return await seen(at, `Na tela de login, não encontrei o botão "${missed}".`);
+      if (missed) return await seen(at, tr('Na tela de login, não encontrei o botão "{missed}".', { missed }));
       let inside = false;
       for (let i = 0; i < 40 && !inside && at.current(); i++) {
         await sleep(250);
         inside = !at.page.isLoading() && (pathOf(new URL(at.page.getURL())) !== start || !(await at.page.executeJavaScript('[...document.querySelectorAll("input[type=password]")].some((e) => e.checkVisibility())').catch(() => true)));
       }
-      if (!inside) return await seen(at, 'O login não passou.');
+      if (!inside) return await seen(at, tr('O login não passou.'));
       await sleep(500); // o site ainda pode estar gravando a sessão
     }
     const at = await visit({ ...where, clicks }, width, mine);
     await sleep(1000); // o desvio por falta de permissão costuma vir depois do carregamento
     const now = new URL(at.page.getURL());
-    if (code >= 400) return await seen(at, `A página respondeu com o erro ${code}.`);
-    if (pathOf(now) !== pathOf(new URL(at.url))) return await seen(at, `O site levou a ${now.pathname} em vez da tela.`);
+    if (code >= 400) return await seen(at, tr('A página respondeu com o erro {code}.', { code }));
+    if (pathOf(now) !== pathOf(new URL(at.url))) return await seen(at, tr('O site levou a {pathname} em vez da tela.', { pathname: now.pathname }));
     const missed = await press(at, clicks);
-    return await seen(at, missed ? `A tela abriu, mas não encontrei "${missed}" para clicar.` : null);
+    return await seen(at, missed ? tr('A tela abriu, mas não encontrei "{missed}" para clicar.', { missed }) : null);
   } finally {
     if (!webContents.isDestroyed()) webContents.off('did-navigate', onStatus);
   }
@@ -205,7 +206,7 @@ export async function measureScreen(where: Visit): Promise<Measured[]> {
   for (const width of WIDTHS) {
     const at = await visit(where, width, mine);
     const stop = () => {
-      if (!at.current()) throw new Error('A medição foi interrompida.');
+      if (!at.current()) throw new Error(tr('A medição foi interrompida.'));
     };
     stop();
     // os saltos e travadas são os do carregamento; a largura, a da tela já aberta

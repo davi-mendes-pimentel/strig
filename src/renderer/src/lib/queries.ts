@@ -6,6 +6,7 @@ import { api } from './api';
 import { same } from './format';
 import { useApp } from './store';
 import { report } from './toast';
+import { tr } from '../../../shared/i18n.ts';
 
 export const qc = new QueryClient({
   queryCache: new QueryCache({ onError: (e, query) => query.meta?.toast && report(e) }),
@@ -42,7 +43,7 @@ export const refreshLists = () => Promise.all(['home', 'saved', 'local', 'repoPr
 export const useTodos = () => useQuery({ queryKey: ['todos'], queryFn: () => api.getTodos() });
 export async function changeTodos(fn: (list: Todo[]) => Todo[]) {
   const old = qc.getQueryData<Todo[]>(['todos']);
-  if (!old) throw new Error('A lista de TODOs não pôde ser lida, então nada foi gravado por cima dela.');
+  if (!old) throw new Error(tr('A lista de TODOs não pôde ser lida, então nada foi gravado por cima dela.'));
   const next = fn(old);
   qc.setQueryData(['todos'], next);
   await api.setTodos(next).catch((e) => {

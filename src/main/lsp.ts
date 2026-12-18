@@ -7,6 +7,7 @@ import { systemEnv } from './git.ts';
 import { locate, which } from './sources.ts';
 import type { ServerInfo } from '../shared/types.ts';
 import type { Json, ServerSpec, Source } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const exec = promisify(execFile);
 const LANGUAGE: Record<string, string> = { ts: 'typescript', mts: 'typescript', cts: 'typescript', tsx: 'typescriptreact', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascriptreact', py: 'python', pyi: 'python', rs: 'rust', h: 'c', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', hh: 'cpp', rb: 'ruby', kt: 'kotlin', cs: 'csharp' };
@@ -42,7 +43,7 @@ export function createReader(onMessage: (message: Json) => void) {
       const end = buffer.indexOf('\r\n\r\n');
       if (end < 0) return;
       const size = Number(/content-length: *(\d+)/i.exec(buffer.toString('latin1', 0, end))?.[1]);
-      if (!Number.isInteger(size)) throw new Error('Resposta inválida do servidor de linguagem.');
+      if (!Number.isInteger(size)) throw new Error(tr('Resposta inválida do servidor de linguagem.'));
       if (buffer.length < end + 4 + size) return;
       const body = buffer.toString('utf8', end + 4, end + 4 + size);
       buffer = buffer.subarray(end + 4 + size);
@@ -68,7 +69,7 @@ export async function startServer({ name, command, env, bwrap }: ServerSpec, roo
     child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
   };
   child.on('error', fail);
-  child.on('exit', () => fail(new Error(`O servidor de ${name} encerrou.`)));
+  child.on('exit', () => fail(new Error(tr('O servidor de {name} encerrou.', { name }))));
   child.stdin.on('error', () => {});
   const read = createReader((m) => {
     if (m.method) {
@@ -94,7 +95,7 @@ export async function startServer({ name, command, env, bwrap }: ServerSpec, roo
     const id = ++next;
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error(`O servidor de ${name} demorou demais.`));
+      reject(new Error(tr('O servidor de {name} demorou demais.', { name })));
     }, ms);
     const done = <V>(fn: (value: V) => void) => (value: V) => (clearTimeout(timer), fn(value));
     pending.set(id, { resolve: done(resolve), reject: done(reject) });

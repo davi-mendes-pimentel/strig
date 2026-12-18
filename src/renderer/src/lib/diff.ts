@@ -3,6 +3,7 @@ import { buildTree, changedRange, flattenTree, groupByDomain, groupByGoal, hideB
 import { symbolOf } from '../../../shared/symbols.ts';
 import type { Commit, Draft, Finding, Goal, Hunk, Line, Patched, Pr, PrFile, PrState, Review, SeenBlock, Side, Todo } from '../../../shared/types.ts';
 import { languageOf } from './highlight.ts';
+import { tr } from '../../../shared/i18n.ts';
 
 export type Order = 'folder' | 'domain' | 'goal';
 export type DiffView = 'unified' | 'split' | 'smart';
@@ -155,7 +156,7 @@ export function gapOf(file: DiffFile, i: number, total = Infinity) {
 }
 
 export interface Group extends TreeNode<DiffFile> { goal?: Goal; index?: number | null }
-export const goalName = (goals: Goal[], i: number | null) => (i === null ? undefined : goals[i]?.title.replaceAll('`', '')) ?? 'Sem problema identificado';
+export const goalName = (goals: Goal[], i: number | null) => (i === null ? undefined : goals[i]?.title.replaceAll('`', '')) ?? tr('Sem problema identificado');
 export function groupsOf(files: DiffFile[], order: Order, review: Review | null): Group[] {
   if (order === 'domain') return groupByDomain(files, review!.domains);
   if (order !== 'goal') return [buildTree(files)];

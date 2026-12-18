@@ -8,6 +8,7 @@ import { git } from './git.ts';
 import { PLACES } from '../shared/repo.ts';
 import type { LocalItems, PlaceId, Target } from '../shared/types.ts';
 import type { Clone, Meta } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const one = async (dir: string, ...args: string[]) => (await git(dir, args)).trim();
 const maybe = (dir: string, ...args: string[]) => one(dir, ...args).catch(() => '');
@@ -30,10 +31,10 @@ export function repoOf(remotes: string) {
 }
 export async function identify(dir: string) {
   const root = await top(dir).catch(() => {
-    throw new Error(`A pasta ${dir} não é um repositório git.`);
+    throw new Error(tr('A pasta {dir} não é um repositório git.', { dir }));
   });
   const repo = repoOf(await git(root, ['remote', '-v']));
-  if (!repo) throw new Error(`A pasta ${dir} não tem um remote do GitHub nem do Bitbucket.`);
+  if (!repo) throw new Error(tr('A pasta {dir} não tem um remote do GitHub nem do Bitbucket.', { dir }));
   return { dir: root, repo };
 }
 
@@ -88,7 +89,7 @@ async function withIndex<T>(run: (env: NodeJS.ProcessEnv, file: string) => Promi
 
 async function snapshotWork(dir: string) {
   const head = await one(dir, 'rev-parse', '--verify', 'HEAD^{commit}').catch(() => {
-    throw new Error('Este repositório ainda não tem nenhum commit.');
+    throw new Error(tr('Este repositório ainda não tem nenhum commit.'));
   });
   const root = await top(dir);
   return withIndex(async (env, file) => {
@@ -99,13 +100,13 @@ async function snapshotWork(dir: string) {
     for (const path of (await git(root, ['ls-files', '-z', '--others', '--exclude-standard'])).split('\0').filter(Boolean)) {
       const size = path.endsWith('/') ? null : await stat(join(root, path)).then((s) => s.size, () => null);
       if (size === null) continue; // outro repositório dentro deste, ou apagado agora mesmo
-      if (SECRET.test(path)) skipped.push({ path, why: 'pode ter segredos' });
-      else if (size > BIG) skipped.push({ path, why: 'maior que 2 MB' });
+      if (SECRET.test(path)) skipped.push({ path, why: tr('pode ter segredos') });
+      else if (size > BIG) skipped.push({ path, why: tr('maior que 2 MB') });
       else fresh.push(path);
     }
     if (fresh.length) await add(['--pathspec-from-file=-', '--pathspec-file-nul'], fresh.map((p) => `:(literal)${p}`).join('\0'));
     const tree = (await git(root, ['write-tree'], null, env)).trim();
-    return { head, skipped, sha: await commitTree(root, tree, head, 'Alterações não commitadas') };
+    return { head, skipped, sha: await commitTree(root, tree, head, tr('Alterações não commitadas')) };
   });
 }
 
@@ -125,23 +126,23 @@ async function snapshotStash(dir: string, sha: string) {
 export async function localMeta({ dir, remote }: Clone, { local = '', branch = '' }: Pick<Target, 'local' | 'branch'>): Promise<Meta> {
   const me = await maybe(dir, 'config', 'user.name');
   const current = (await maybe(dir, 'symbolic-ref', '--short', 'HEAD')) || 'HEAD';
-  const meta = (title: string, baseRef: string, base: string, headRef: string, sha: string, more?: Partial<Meta>): Meta => ({ title, body: '', user: { login: me || 'você' }, state: 'local', base: { ref: baseRef, sha: base }, head: { ref: headRef, sha }, ...more });
+  const meta = (title: string, baseRef: string, base: string, headRef: string, sha: string, more?: Partial<Meta>): Meta => ({ title, body: '', user: { login: me || tr('você') }, state: 'local', base: { ref: baseRef, sha: base }, head: { ref: headRef, sha }, ...more });
   if (local === 'work') {
     const { head, sha, skipped } = await snapshotWork(dir);
-    return meta('Alterações não commitadas', current, head, 'sua pasta', sha, { skipped });
+    return meta(tr('Alterações não commitadas'), current, head, tr('sua pasta'), sha, { skipped });
   }
   if (local === 'branch') {
     const sha = await one(dir, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`).catch(() => {
-      throw new Error(`A branch local ${branch} não existe mais.`);
+      throw new Error(tr('A branch local {branch} não existe mais.', { branch }));
     });
     const main = await mainRef(dir, remote);
-    if (!main) throw new Error(`Não encontrei a branch principal de "${remote}" neste clone. Rode: git remote set-head ${remote} --auto`);
+    if (!main) throw new Error(tr('Não encontrei a branch principal de "{remote}" neste clone. Rode: git remote set-head {remote2} --auto', { remote, remote2: remote }));
     return meta(branch, main, await one(dir, 'rev-parse', `refs/remotes/${main}`), branch, sha);
   }
   const [, stash] = /^stash:([0-9a-f]{40,64})$/.exec(local) ?? [];
-  if (!stash) throw new Error('Item local inválido.');
+  if (!stash) throw new Error(tr('Item local inválido.'));
   const info = (await git(dir, ['show', '-s', '--no-show-signature', '--format=%s%x00%cI', stash]).catch(() => {
-    throw new Error('Este stash não existe mais.');
+    throw new Error(tr('Este stash não existe mais.'));
   })).trim().split('\0');
   const { base, sha } = await snapshotStash(dir, stash);
   return meta(info[0], base.slice(0, 7), base, 'stash', sha, { created: info[1] });

@@ -8,6 +8,7 @@ import { MODELS } from './analyze.ts';
 import { systemEnv } from './git.ts';
 import type { ClaudeCode, ProgressStep } from '../shared/types.ts';
 import type { Answer, AskOptions, Json, OnProgress, Task } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const exec = promisify(execFile);
 const MAX_STDIN = 10 * 2 ** 20; // limite do próprio `claude -p`
@@ -77,8 +78,8 @@ export function createParser(onProgress: OnProgress) {
       if (m.type === 'result') result = m;
     },
     finish(stderr: string): Answer {
-      if (!result) throw new Error(`O Claude Code terminou sem resposta. ${stderr.trim().slice(-500)}`);
-      if (result.is_error || !result.structured_output) throw new Error(`O Claude Code não concluiu a análise: ${result.result || result.errors?.join('; ') || result.subtype}`);
+      if (!result) throw new Error(tr('O Claude Code terminou sem resposta. {v0}', { v0: stderr.trim().slice(-500) }));
+      if (result.is_error || !result.structured_output) throw new Error(tr('O Claude Code não concluiu a análise: {v0}', { v0: result.result || result.errors?.join('; ') || result.subtype }));
       const u = result.usage ?? {};
       const percent = (w: Json) => (typeof w?.utilization === 'number' ? Math.round(w.utilization * 100) : null);
       return {
@@ -99,8 +100,8 @@ export function createParser(onProgress: OnProgress) {
 }
 
 export async function analyzeWithClaudeCode(bin: string, { system, schema, prompt, effort, cwd = tmpdir(), tools = [] }: Task, model: string, { signal, onProgress }: AskOptions) {
-  if (!Object.hasOwn(MODELS, model)) throw new Error('Modelo desconhecido.');
-  if (Buffer.byteLength(prompt) > MAX_STDIN) throw new Error('A PR é grande demais para o Claude Code. Tente sem o código completo.');
+  if (!Object.hasOwn(MODELS, model)) throw new Error(tr('Modelo desconhecido.'));
+  if (Buffer.byteLength(prompt) > MAX_STDIN) throw new Error(tr('A PR é grande demais para o Claude Code. Tente sem o código completo.'));
   // Sem configurações, hooks ou MCPs do repositório. Sem `tools`, o Claude só lê o texto enviado; com elas, o próprio
   // Claude Code nega leituras fora de `cwd`, inclusive por link simbólico.
   const args = ['-p', '--model', model, '--effort', effort, '--system-prompt', system, '--json-schema', JSON.stringify(schema),
@@ -113,7 +114,7 @@ export async function analyzeWithClaudeCode(bin: string, { system, schema, promp
   child.stdin.on('error', () => {}); // se o processo morrer antes de ler tudo, o erro vem do encerramento
   createInterface({ input: child.stdout }).on('line', parser.line);
   const closed = new Promise<unknown>((resolve, reject) => {
-    child.on('error', (e) => reject(e.name === 'AbortError' ? new Error('Análise cancelada.') : e));
+    child.on('error', (e) => reject(e.name === 'AbortError' ? new Error(tr('Análise cancelada.')) : e));
     child.on('close', resolve);
   });
   child.stdin.end(prompt);

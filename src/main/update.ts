@@ -2,6 +2,7 @@
 import { parsePatch, shiftLine } from '../shared/patch.ts';
 import type { Chore, Finding, Flow, Goal, Patched, Review, Severity } from '../shared/types.ts';
 import type { Json, Update } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 export { shiftLine };
 
@@ -75,4 +76,4 @@ export function mergeReview({ review, findings, goals = [], chores = [], since, 
 }
 
 // Commits novos sem mudança de conteúdo (ex.: rebase): nada a perguntar ao modelo.
-export const unchanged = ({ review }: Pick<Update, 'review'>) => ({ ...review, ...(review.goals && { goals: review.goals.map((g) => ({ ...g, parts: [] })) }), chores: [], findings: [], flows: [], removed_flows: [], resolved: [], changes: 'Os commits novos não mudaram o conteúdo da PR.' });
+export const unchanged = ({ review }: Pick<Update, 'review'>) => ({ ...review, ...(review.goals && { goals: review.goals.map((g) => ({ ...g, parts: [] })) }), chores: [], findings: [], flows: [], removed_flows: [], resolved: [], changes: tr('Os commits novos não mudaram o conteúdo da PR.') });

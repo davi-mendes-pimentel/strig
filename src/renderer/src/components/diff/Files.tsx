@@ -16,9 +16,10 @@ import { FILE_ICON, FileSection } from './FileSection';
 import { CHORE, KIND } from './Inline';
 import { TestsNote } from './TestsNote';
 import { TestsRun } from './TestsRun';
+import { tr } from '../../../../shared/i18n.ts';
 
 // ---------- Árvore ----------
-const STATUS_TEXT: Record<FileStatus, string> = { added: 'adicionado', removed: 'removido', modified: 'modificado', renamed: 'renomeado', copied: 'copiado', 'type changed': 'tipo alterado' };
+const STATUS_TEXT: Record<FileStatus, string> = { added: tr('adicionado'), removed: tr('removido'), modified: tr('modificado'), renamed: tr('renomeado'), copied: tr('copiado'), 'type changed': tr('tipo alterado') };
 interface TreeData { q: string; diff: Diff; findings: Finding[]; chores: Chore[]; talks: { path: string; line: number | null; side: Draft['side'] }[] }
 const hit = (f: DiffFile, q: string) => !q || f.path.toLowerCase().includes(q);
 const anyHit = (n: TreeNode<DiffFile>, q: string): boolean => n.files.some((f) => hit(f, q)) || n.dirs.some((d) => anyHit(d, q));
@@ -32,10 +33,10 @@ function TreeFile({ f, showDir, data: { q, diff, findings, chores, talks } }: { 
   return (
     <button className={`tree-file ${seen ? 'seen' : ''}`} title={`${f.path} (${STATUS_TEXT[f.status]})`} aria-current={current || undefined} hidden={!hit(f, q)} onClick={() => goToFile(f)}>
       <Icon className={`icon ${f.status}`} /><span className="nav-title">{f.path.slice(cut + 1)}{showDir && cut > 0 && <span className="muted"> {f.path.slice(0, cut)}</span>}</span>
-      {comments > 0 && <Count title={plural(comments, 'conversa ou rascunho', 'conversas ou rascunhos')}><MessageSquare className="icon" />{comments}</Count>}
+      {comments > 0 && <Count title={plural(comments, tr('conversa ou rascunho'), tr('conversas ou rascunhos'))}><MessageSquare className="icon" />{comments}</Count>}
       {Object.entries(KIND).map(([kind, { icon: KindIcon, title }]) => own.some((x) => x.kind === kind) && <span key={kind} className="kind" title={title}><KindIcon className="icon" /></span>)}
       {chores.length > 0 && choreOf(f.path, diff.prHunks[f.path] ?? [], chores) === 'all' && <span className="kind" title={CHORE.all}><CHORE.icon className="icon" /></span>}
-      {worst && <span className={`dot ${worst}`} title={plural(own.length, 'problema apontado pelo Claude', 'problemas apontados pelo Claude')} />}
+      {worst && <span className={`dot ${worst}`} title={plural(own.length, tr('problema apontado pelo Claude'), tr('problemas apontados pelo Claude'))} />}
     </button>
   );
 }
@@ -55,7 +56,7 @@ const TreeGroup = ({ g, order, data }: { g: Group; order: Order; data: TreeData 
 );
 
 // ---------- Busca ----------
-const SIGN = { add: '+', del: '−', ctx: ' ' }, SAID = { add: 'linha adicionada', del: 'linha removida', ctx: 'linha sem mudança' };
+const SIGN = { add: '+', del: '−', ctx: ' ' }, SAID = { add: tr('linha adicionada'), del: tr('linha removida'), ctx: tr('linha sem mudança') };
 const jump = (h: Hit, size: number) => markFound(goToFile(h.file, h.line, h.side), h.text, h.at, size);
 function HitRow({ h, size, current }: { h: Hit; size: number; current: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -72,12 +73,12 @@ function HitRow({ h, size, current }: { h: Hit; size: number; current: boolean }
 function Results({ symbols, hits, total, size, at }: { symbols: SymbolHit[]; hits: Hit[]; total: number; size: number; at: number }) {
   const files = [...Map.groupBy(hits, (h) => h.file.path)];
   return <>
-    {symbols.length > 0 && <section id="found-symbols"><h3>Símbolos <Count>{symbols.length}</Count></h3>
+    {symbols.length > 0 && <section id="found-symbols"><h3>{tr('Símbolos')}{' '}<Count>{symbols.length}</Count></h3>
       {symbols.slice(0, 30).map((s) => <button key={`${s.file.path}:${s.name}`} className="hit symbol" title={`${s.file.path}${s.line ? `:${s.line}` : ''}`} onClick={() => jump({ ...s, at: s.text.indexOf(s.name) }, s.name.length)}><code>{s.name}</code><span className="muted">{s.kind}{s.type === 'del' && ', removido'}</span></button>)}
     </section>}
-    {total > 0 && <section id="found-text"><h3>No código <Count>{total}</Count></h3>
+    {total > 0 && <section id="found-text"><h3>{tr('No código')}{' '}<Count>{total}</Count></h3>
       {files.map(([path, list]) => <details key={path} open><summary title={path}><Chevron /><span className="nav-title">{path.slice(path.lastIndexOf('/') + 1)}</span><Count>{list.length}</Count></summary>{list.map((h) => <HitRow key={`${h.side}${h.file.key}${hits.indexOf(h)}`} h={h} size={size} current={hits[at] === h} />)}</details>)}
-      {total > hits.length && <p className="muted">Mostrando as primeiras {hits.length}. Refine a busca para ver as outras.</p>}
+      {total > hits.length && <p className="muted">{tr('Mostrando as primeiras')}{' '}{hits.length}{tr('. Refine a busca para ver as outras.')}</p>}
     </section>}
   </>;
 }
@@ -99,12 +100,12 @@ function Tree({ groups, order, diff, threads }: { groups: Group[]; order: Order;
   const review = useReview(), drafts = useApp((s) => s.work.drafts), dismissed = useApp((s) => s.work.dismissed);
   const data: TreeData = { q: filter.trim().toLowerCase(), diff, findings: (review?.findings ?? []).filter((f) => !dismissed.includes(findingKey(f))), chores: review?.chores ?? [], talks: [...threads.filter((t) => !t.resolved), ...drafts] };
   return (
-    <aside id="tree-pane" aria-label="Arquivos alterados">
-      <div className="search"><Search className="icon" /><Input id="tree-filter" className="w-full pl-[31px]" type="search" aria-label="Buscar arquivos, símbolos e texto na PR" placeholder="Buscar na PR" title="Arquivos, símbolos e texto nas linhas do diff (Ctrl+F). Enter vai à próxima ocorrência; Shift+Enter, à anterior" spellCheck={false} value={filter} onChange={(e) => useApp.setState({ search: e.target.value })} onKeyDown={(e) => {
+    <aside id="tree-pane" aria-label={tr('Arquivos alterados')}>
+      <div className="search"><Search className="icon" /><Input id="tree-filter" className="w-full pl-[31px]" type="search" aria-label={tr('Buscar arquivos, símbolos e texto na PR')} placeholder={tr('Buscar na PR')} title={tr('Arquivos, símbolos e texto nas linhas do diff (Ctrl+F). Enter vai à próxima ocorrência; Shift+Enter, à anterior')} spellCheck={false} value={filter} onChange={(e) => useApp.setState({ search: e.target.value })} onKeyDown={(e) => {
         if (e.key === 'Enter') walk(e.shiftKey ? -1 : 1);
         if (e.key === 'Escape' && !filter) e.currentTarget.blur();
       }} /></div>
-      {size > 1 && <p id="found-count" className="muted" role="status">{!found.total ? 'Nenhuma ocorrência nas linhas do diff.' : at < 0 ? plural(found.total, 'ocorrência', 'ocorrências') : `${at + 1} de ${found.hits.length}`}</p>}
+      {size > 1 && <p id="found-count" className="muted" role="status">{!found.total ? tr('Nenhuma ocorrência nas linhas do diff.') : at < 0 ? plural(found.total, tr('ocorrência'), tr('ocorrências')) : tr('{v0} de {length}', { v0: at + 1, length: found.hits.length })}</p>}
       <div id="tree">
         {order !== 'folder' ? groups.map((g) => <TreeGroup key={g.name} g={g} order={order} data={data} />) : <>{groups[0].dirs.map((d) => <TreeDir key={d.name} node={d} data={data} />)}{groups[0].files.map((f) => <TreeFile key={f.key} f={f} data={data} />)}</>}
         <Results {...found} size={size} at={at} />
@@ -117,15 +118,15 @@ function Tree({ groups, order, diff, threads }: { groups: Group[]; order: Order;
 function useRanges(range: Range | null): [string, string][] {
   const pr = useApp((s) => s.pr)!, saved = useApp((s) => s.saved), { data: discussion } = useDiscussion();
   if (pr.unavailable) return [];
-  const list: [string | undefined, string][] = [[discussion?.lastReview?.sha, 'Desde sua última revisão']];
-  if (saved) list.push(saved.stale ? [saved.sha, 'Desde a última análise'] : [saved.review.update?.since, 'Desde a análise anterior']);
-  list.push([range?.since, 'Desde um commit anterior']);
+  const list: [string | undefined, string][] = [[discussion?.lastReview?.sha, tr('Desde sua última revisão')]];
+  if (saved) list.push(saved.stale ? [saved.sha, tr('Desde a última análise')] : [saved.review.update?.since, tr('Desde a análise anterior')]);
+  list.push([range?.since, tr('Desde um commit anterior')]);
   return list.filter((r): r is [string, string] => !!r[0] && r[0] !== pr.sha).filter(([sha], i, all) => all.findIndex((r) => r[0] === sha) === i);
 }
 const VIEWS: [DiffView, typeof Rows2, string, string][] = [
-  ['unified', Rows2, 'Unificado', 'Unificado: as duas versões em uma coluna'],
-  ['split', Columns2, 'Lado a lado', 'Lado a lado: a versão antiga à esquerda e a nova à direita'],
-  ['smart', WandSparkles, 'Inteligente', 'Inteligente: unificado em arquivos novos ou removidos, lado a lado nos que só mudaram'],
+  ['unified', Rows2, tr('Unificado'), tr('Unificado: as duas versões em uma coluna')],
+  ['split', Columns2, tr('Lado a lado'), tr('Lado a lado: a versão antiga à esquerda e a nova à direita')],
+  ['smart', WandSparkles, tr('Inteligente'), tr('Inteligente: unificado em arquivos novos ou removidos, lado a lado nos que só mudaram')],
 ];
 function Bar({ files, order }: { files: DiffFile[]; order: Order }) {
   const review = useReview(), range = useApp((s) => s.range), busy = useApp((s) => s.rangeBusy), view = useApp((s) => s.diffView), blank = useApp((s) => s.blank);
@@ -133,39 +134,39 @@ function Bar({ files, order }: { files: DiffFile[]; order: Order }) {
   const seen = useApp((s) => files.filter((f) => isViewed(f, s.work.viewed)).length);
   return (
     <div id="files-bar">
-      <IconButton id="tree-toggle" label="Mostrar ou ocultar a árvore" onClick={toggleTree}><ListTree className="icon" /></IconButton>
-      <Select id="order" className="py-[3px]" aria-label="Ordem dos arquivos" disabled={!review} value={order} onChange={(e) => {
+      <IconButton id="tree-toggle" label={tr('Mostrar ou ocultar a árvore')} onClick={toggleTree}><ListTree className="icon" /></IconButton>
+      <Select id="order" className="py-[3px]" aria-label={tr('Ordem dos arquivos')} disabled={!review} value={order} onChange={(e) => {
         setOrder(e.target.value as Order);
         document.getElementById('content')!.scrollTop = 0;
-      }} title={!review ? 'Analise a PR para agrupar por problema ou domínio' : !review.goals ? 'Esta análise é anterior ao agrupamento por problema. Analise de novo para usá-lo' : range?.commit ? 'O agrupamento por problema vale para a PR inteira' : 'Ordem dos arquivos'}>
-        <option value="folder">Por pasta</option><option value="domain">Por domínio</option><option value="goal" disabled={!review?.goals?.length || !!range?.commit}>Por problema</option>
+      }} title={!review ? tr('Analise a PR para agrupar por problema ou domínio') : !review.goals ? tr('Esta análise é anterior ao agrupamento por problema. Analise de novo para usá-lo') : range?.commit ? tr('O agrupamento por problema vale para a PR inteira') : tr('Ordem dos arquivos')}>
+        <option value="folder">{tr('Por pasta')}</option><option value="domain">{tr('Por domínio')}</option><option value="goal" disabled={!review?.goals?.length || !!range?.commit}>{tr('Por problema')}</option>
       </Select>
       {(ranges.length > 0 || commits.length > 1) && (
-        <Select id="range" className="py-[3px]" aria-label="Mudanças mostradas" title="Mudanças mostradas" disabled={busy} value={rangeValue(range)} onChange={(e) => setRange(e.target.value)}>
-          <option value="">Todas as mudanças</option>
+        <Select id="range" className="py-[3px]" aria-label={tr('Mudanças mostradas')} title={tr('Mudanças mostradas')} disabled={busy} value={rangeValue(range)} onChange={(e) => setRange(e.target.value)}>
+          <option value="">{tr('Todas as mudanças')}</option>
           {ranges.map(([sha, label]) => <option key={sha} value={sha}>{label} ({sha.slice(0, 7)})</option>)}
-          {commits.length > 1 && <optgroup label="Um commit por vez">{commits.map((c, i) => <option key={c.sha} value={`commit:${c.sha}`}>{i + 1}. {c.title}</option>)}</optgroup>}
+          {commits.length > 1 && <optgroup label={tr('Um commit por vez')}>{commits.map((c, i) => <option key={c.sha} value={`commit:${c.sha}`}>{i + 1}. {c.title}</option>)}</optgroup>}
         </Select>
       )}
-      <div className="segmented" role="group" aria-label="Forma de ver os arquivos">
+      <div className="segmented" role="group" aria-label={tr('Forma de ver os arquivos')}>
         {VIEWS.map(([id, Icon, name, title]) => <Button key={id} id={`view-${id}`} size="sm" title={title} aria-pressed={view === id} onClick={() => setDiffView(id)}><Icon className="icon" /><span>{name}</span></Button>)}
       </div>
-      <label title="Esconde linhas em que só o espaço mudou. Em Python, YAML e outras em que o recuo tem significado, só ignora o espaço no fim da linha."><input id="blank" type="checkbox" checked={blank} onChange={(e) => setBlank(e.target.checked)} /> Ocultar espaços</label>
+      <label title={tr('Esconde linhas em que só o espaço mudou. Em Python, YAML e outras em que o recuo tem significado, só ignora o espaço no fim da linha.')}><input id="blank" type="checkbox" checked={blank} onChange={(e) => setBlank(e.target.checked)} />{' '}{tr('Ocultar espaços')}</label>
       <span className="spacer" />
-      <progress id="progress" aria-labelledby="progress-text" max={files.length || 1} value={seen} /><span id="progress-text" className="muted">{seen} de {files.length} vistos</span>
+      <progress id="progress" aria-labelledby="progress-text" max={files.length || 1} value={seen} /><span id="progress-text" className="muted">{seen}{' '}{tr('de')}{' '}{files.length}{' '}{tr('vistos')}</span>
     </div>
   );
 }
 
 // ---------- Aviso do recorte escolhido ----------
-const SeeAll = () => <Button variant="link" onClick={() => setRange('')}>Ver todas as mudanças da PR</Button>;
+const SeeAll = () => <Button variant="link" onClick={() => setRange('')}>{tr('Ver todas as mudanças da PR')}</Button>;
 function RangeNote({ range }: { range: Range }) {
   const list = useApp((s) => s.pr!.commits) ?? [];
   if (!range.commit) return (
     <Banner icon={GitCommitHorizontal} info>
-      <p><strong>{range.commits.length ? `${plural(range.commits.length, 'commit novo', 'commits novos')} desde ${range.since!.slice(0, 7)}` : `Nenhum commit próprio da PR desde ${range.since!.slice(0, 7)}`}</strong></p>
+      <p><strong>{range.commits.length ? `${plural(range.commits.length, 'commit novo', 'commits novos')} desde ${range.since!.slice(0, 7)}` : tr('Nenhum commit próprio da PR desde {v0}', { v0: range.since!.slice(0, 7) })}</strong></p>
       {range.commits.length > 0 && <CommitList commits={range.commits} />}
-      {range.approximate && <p>A branch de destino mudou os mesmos trechos que a PR, então pode haver aqui mudanças que vieram dela.</p>}
+      {range.approximate && <p>{tr('A branch de destino mudou os mesmos trechos que a PR, então pode haver aqui mudanças que vieram dela.')}</p>}
       <SeeAll />
     </Banner>
   );
@@ -174,8 +175,8 @@ function RangeNote({ range }: { range: Range }) {
   const jump = (to: number) => ({ disabled: !list[to], onClick: () => void setRange(`commit:${list[to].sha}`) });
   return (
     <div className="banner info"><GitCommitHorizontal className="icon" />
-      <div><p><strong>Commit {i + 1} de {list.length}: {c.title}</strong><span className="muted"> {c.sha.slice(0, 7)}, {c.author}, {ago(c.date)}</span></p>{c.body && <p className="plain">{c.body}</p>}<SeeAll /></div>
-      <span className="spacer" /><IconButton label="Commit anterior" {...jump(i - 1)}><ChevronLeft className="icon" /></IconButton><IconButton label="Próximo commit" {...jump(i + 1)}><ChevronRight className="icon" /></IconButton>
+      <div><p><strong>{tr('Commit')}{' '}{i + 1}{' '}{tr('de')}{' '}{list.length}: {c.title}</strong><span className="muted"> {c.sha.slice(0, 7)}, {c.author}, {ago(c.date)}</span></p>{c.body && <p className="plain">{c.body}</p>}<SeeAll /></div>
+      <span className="spacer" /><IconButton label={tr('Commit anterior')} {...jump(i - 1)}><ChevronLeft className="icon" /></IconButton><IconButton label={tr('Próximo commit')} {...jump(i + 1)}><ChevronRight className="icon" /></IconButton>
     </div>
   );
 }
@@ -275,7 +276,7 @@ export function Files({ visible, section }: { visible: boolean; section: 'code' 
             {flattenTree(g).map((f) => <FileSection key={f.key} diff={diff} file={f} threads={threads} />)}
           </Fragment>
         ))}
-        {!files.length && <Empty icon={FilesIcon} text={range ? 'O conteúdo da PR não mudou desde esse commit.' : pr.unavailable ? 'O diff não está disponível agora.' : section === 'tests' ? 'Nenhum arquivo de teste para mostrar.' : diff.files.length ? 'Esta PR só altera testes.' : 'Nenhuma diferença em relação à branch de destino.'} />}
+        {!files.length && <Empty icon={FilesIcon} text={range ? tr('O conteúdo da PR não mudou desde esse commit.') : pr.unavailable ? tr('O diff não está disponível agora.') : section === 'tests' ? tr('Nenhum arquivo de teste para mostrar.') : diff.files.length ? tr('Esta PR só altera testes.') : tr('Nenhuma diferença em relação à branch de destino.')} />}
       </div>
     </div>
   );

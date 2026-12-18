@@ -16,6 +16,7 @@ import { Button, IconButton } from '../ui/button';
 import { Textarea } from '../ui/field';
 import { Chat } from './Chat';
 import { CheckList, CheckLog } from './Checks';
+import { tr } from '../../../../shared/i18n.ts';
 
 export type Of<K extends Entry['kind']> = Extract<Entry, { kind: K }>;
 const fileName = (loc: { label?: string; path?: string; external?: string }) => loc.label ?? loc.path ?? loc.external ?? '';
@@ -23,19 +24,19 @@ const PathText = ({ loc }: { loc: Parameters<typeof fileName>[0] }) => <span cla
 
 const Title = ({ entry: e }: { entry: Entry }) => {
   switch (e.kind) {
-    case 'file': return <>{e.loc.external ? <Package className="icon" /> : <FileIcon className="icon" />}<PathText loc={e.loc} />{e.loc.external ? <Chip>Biblioteca</Chip> : e.loc.changed && <Chip className="info">Alterado na PR</Chip>}</>;
-    case 'references': return <><TextSearch className="icon" />Usos de <code>{e.loc.word}</code></>;
-    case 'definitions': return <><Locate className="icon" />Definições de <code>{e.loc.word}</code></>;
+    case 'file': return <>{e.loc.external ? <Package className="icon" /> : <FileIcon className="icon" />}<PathText loc={e.loc} />{e.loc.external ? <Chip>{tr('Biblioteca')}</Chip> : e.loc.changed && <Chip className="info">{tr('Alterado na PR')}</Chip>}</>;
+    case 'references': return <><TextSearch className="icon" />{tr('Usos de')}{' '}<code>{e.loc.word}</code></>;
+    case 'definitions': return <><Locate className="icon" />{tr('Definições de')}{' '}<code>{e.loc.word}</code></>;
     case 'explanation': return <><Sparkles className="icon" />{e.loc.word ? <code>{e.loc.word}</code> : e.loc.start === e.loc.end ? `linha ${e.loc.start}` : `linhas ${e.loc.start} a ${e.loc.end}`}</>;
-    case 'topic': return <><Globe className="icon" />Pesquisar esta abordagem</>;
-    case 'research': return <><Globe className="icon" />Pesquisa</>;
-    case 'chat': return <><MessageCircleQuestionMark className="icon" />Conversar sobre a PR</>;
-    case 'checks': return <><ListChecks className="icon" />Checks</>;
+    case 'topic': return <><Globe className="icon" />{tr('Pesquisar esta abordagem')}</>;
+    case 'research': return <><Globe className="icon" />{tr('Pesquisa')}</>;
+    case 'chat': return <><MessageCircleQuestionMark className="icon" />{tr('Conversar sobre a PR')}</>;
+    case 'checks': return <><ListChecks className="icon" />{tr('Checks')}</>;
     case 'log': return <><ScrollText className="icon" />{e.check.name}</>;
-    case 'failure': return <><Sparkles className="icon" />Falha em {e.check.name}</>;
+    case 'failure': return <><Sparkles className="icon" />{tr('Falha em')}{' '}{e.check.name}</>;
     case 'history': {
       const start = e.loc.start ?? e.loc.line, end = e.loc.end ?? e.loc.line;
-      return <><History className="icon" />Histórico da{end > start ? `s linhas ${start} a ${end}` : ` linha ${start}`}</>;
+      return <><History className="icon" />{tr('Histórico da')}{end > start ? `s linhas ${start} a ${end}` : ` linha ${start}`}</>;
     }
   }
 };
@@ -43,7 +44,7 @@ const Body = ({ entry: e }: { entry: Entry }) => {
   switch (e.kind) {
     case 'file': return <SourceFile entry={e} />;
     case 'references': return <References entry={e} />;
-    case 'definitions': return <Scrolled entry={e}><div className="pad">{e.found.guessed && <p className="muted">Achadas por texto: podem ser de outro símbolo com o mesmo nome.</p>}<RefList items={e.found.definitions} /></div></Scrolled>;
+    case 'definitions': return <Scrolled entry={e}><div className="pad">{e.found.guessed && <p className="muted">{tr('Achadas por texto: podem ser de outro símbolo com o mesmo nome.')}</p>}<RefList items={e.found.definitions} /></div></Scrolled>;
     case 'explanation': return <Explain entry={e} />;
     case 'topic': return <TopicForm entry={e} />;
     case 'research': return <Researched entry={e} />;
@@ -62,11 +63,11 @@ export function Panel() {
   useLayoutEffect(() => void (entry && entry.kind !== 'chat' && ref.current?.focus({ preventScroll: true })), [entry?.id]);
   if (!entry) return null;
   return (
-    <aside id="code-panel" ref={ref} aria-label="Código" tabIndex={-1}>
+    <aside id="code-panel" ref={ref} aria-label={tr('Código')} tabIndex={-1}>
       <header>
-        <IconButton id="code-back" label="Voltar" disabled={!more} onClick={panelBack}><ArrowLeft className="icon" /></IconButton>
+        <IconButton id="code-back" label={tr('Voltar')} disabled={!more} onClick={panelBack}><ArrowLeft className="icon" /></IconButton>
         <span id="code-title"><Title entry={entry} /></span><span className="spacer" />
-        <IconButton id="code-close" label="Fechar" title="Fechar (Esc)" onClick={closePanel}><X className="icon" /></IconButton>
+        <IconButton id="code-close" label={tr('Fechar')} title={tr('Fechar (Esc)')} onClick={closePanel}><X className="icon" /></IconButton>
       </header>
       <div id="code-body" key={entry.id} onClick={inspectClick}><Body entry={entry} /></div>
     </aside>
@@ -84,7 +85,7 @@ export function Scrolled({ entry, children }: { entry: Entry; children: ReactNod
 export function Fetched<T>({ entry, text, load, cancel, children }: { entry: Entry; text: string; load: () => Promise<T>; cancel?: boolean; children: (data: T) => ReactNode }) {
   const { data, error } = useQuery({ queryKey: ['panel', entry.id], queryFn: load });
   if (error) return <Empty icon={CircleAlert} text={errorText(error)} />;
-  if (data === undefined) return <Loading text={text}>{cancel && <Button onClick={closePanel}>Cancelar</Button>}</Loading>;
+  if (data === undefined) return <Loading text={text}>{cancel && <Button onClick={closePanel}>{tr('Cancelar')}</Button>}</Loading>;
   return children(data);
 }
 export const UsageNote = ({ u }: { u: Usage }) => <p className="muted">{u.model} · {tokens(u)}</p>;
@@ -121,7 +122,7 @@ function SourceFile({ entry }: { entry: Of<'file'> }) {
   return (
     <Fetched entry={entry} text="Abrindo…" load={async () => {
       const text = await api.readCode(pr.id, loc);
-      if (text == null) throw new Error('O conteúdo deste arquivo não está disponível.');
+      if (text == null) throw new Error(tr('O conteúdo deste arquivo não está disponível.'));
       return text.replace(/\n$/, '').split(/\r?\n/);
     }}>{(lines) => <Source entry={entry} lines={lines} />}</Fetched>
   );
@@ -136,7 +137,7 @@ function Source({ entry: { loc, top }, lines }: { entry: Of<'file'>; lines: stri
 function RefList({ items }: { items: Spot[] }) {
   return [...Map.groupBy(items, fileName)].map(([name, refs]) => (
     <details key={name} className="ref-file" open>
-      <summary><Chevron />{refs[0].external ? <Package className="icon" /> : <FileIcon className="icon" />}<span>{name}</span>{refs[0].changed && <Chip className="info">Alterado na PR</Chip>}<Count>{refs.length}</Count></summary>
+      <summary><Chevron />{refs[0].external ? <Package className="icon" /> : <FileIcon className="icon" />}<span>{name}</span>{refs[0].changed && <Chip className="info">{tr('Alterado na PR')}</Chip>}<Count>{refs.length}</Count></summary>
       {refs.map((r, i) => <button key={i} className="ref" onClick={(e) => {
         e.stopPropagation();
         push({ kind: 'file', loc: r });
@@ -146,13 +147,13 @@ function RefList({ items }: { items: Spot[] }) {
 }
 function References({ entry }: { entry: Of<'references'> }) {
   const pr = useApp((s) => s.pr)!;
-  const cut = (n: number, list: Spot[]) => n > list.length && <p className="muted">Mostrando {list.length} de {nf.format(n)}.</p>;
+  const cut = (n: number, list: Spot[]) => n > list.length && <p className="muted">{tr('Mostrando')}{' '}{list.length}{' '}{tr('de')}{' '}{nf.format(n)}.</p>;
   return (
-    <Fetched entry={entry} text="Procurando usos…" load={() => api.references(pr.id, entry.loc)}>{({ source, total, items, others, othersTotal }) => (
+    <Fetched entry={entry} text={tr('Procurando usos…')} load={() => api.references(pr.id, entry.loc)}>{({ source, total, items, others, othersTotal }) => (
       <Scrolled entry={entry}><div className="pad">
-        {source && <h3>{plural(total, 'uso confirmado', 'usos confirmados')} pelo servidor de {source}</h3>}<RefList items={items} />{cut(total, items)}
-        {othersTotal > 0 && <><h3>{plural(othersTotal, 'ocorrência', 'ocorrências')} do texto{source ? ' em outros lugares' : ''}</h3><p className="muted">Achadas por texto: podem incluir outro símbolo com o mesmo nome.</p></>}<RefList items={others} />{cut(othersTotal, others)}
-        {!total && !othersTotal && <Empty icon={TextSearch} text="Nenhum uso encontrado nesta versão do código." />}
+        {source && <h3>{plural(total, tr('uso confirmado'), tr('usos confirmados'))}{' '}{tr('pelo servidor de')}{' '}{source}</h3>}<RefList items={items} />{cut(total, items)}
+        {othersTotal > 0 && <><h3>{plural(othersTotal, tr('ocorrência'), tr('ocorrências'))}{' '}{tr('do texto')}{source ? tr(' em outros lugares') : ''}</h3><p className="muted">{tr('Achadas por texto: podem incluir outro símbolo com o mesmo nome.')}</p></>}<RefList items={others} />{cut(othersTotal, others)}
+        {!total && !othersTotal && <Empty icon={TextSearch} text={tr('Nenhum uso encontrado nesta versão do código.')} />}
       </div></Scrolled>
     )}</Fetched>
   );
@@ -162,14 +163,14 @@ function References({ entry }: { entry: Of<'references'> }) {
 function Explain({ entry }: { entry: Of<'explanation'> }) {
   const pr = useApp((s) => s.pr)!, { loc } = entry;
   return (
-    <Fetched entry={entry} cancel text="O Claude está lendo o código e seus usos…" load={() => api.explain(pr.id, loc, modelNow())}>{(r) => (
+    <Fetched entry={entry} cancel text={tr('O Claude está lendo o código e seus usos…')} load={() => api.explain(pr.id, loc, modelNow())}>{(r) => (
       <Scrolled entry={entry}><div className="pad explain">
         <p className="muted"><PathText loc={loc} />:{loc.line}</p><p><Rich text={r.what} /></p>
-        {r.steps.length > 0 && <><h3>Como funciona</h3><ol>{r.steps.map((t) => <li key={t}><Rich text={t} /></li>)}</ol></>}
-        <h3>Onde é importante <Tag className={r.importance}>{{ low: 'Baixa', medium: 'Média', high: 'Alta' }[r.importance]}</Tag></h3><p><Rich text={r.why} /></p>
+        {r.steps.length > 0 && <><h3>{tr('Como funciona')}</h3><ol>{r.steps.map((t) => <li key={t}><Rich text={t} /></li>)}</ol></>}
+        <h3>{tr('Onde é importante')}{' '}<Tag className={r.importance}>{{ low: tr('Baixa'), medium: tr('Média'), high: tr('Alta') }[r.importance]}</Tag></h3><p><Rich text={r.why} /></p>
         {r.uses.length > 0 && <ul>{r.uses.map((u, i) => <li key={i}><Button variant="link" className="path" onClick={() => push({ kind: 'file', loc: { path: u.file, line: u.line } })}>{u.file}:{u.line}</Button><br /><Rich text={u.role} /></li>)}</ul>}
-        <h3>O que esta PR muda</h3><p><Rich text={r.pr_effect} /></p>
-        {r.watch.length > 0 && <><h3>O que verificar</h3><Bullets items={r.watch} /></>}
+        <h3>{tr('O que esta PR muda')}</h3><p><Rich text={r.pr_effect} /></p>
+        {r.watch.length > 0 && <><h3>{tr('O que verificar')}</h3><Bullets items={r.watch} /></>}
         <UsageNote u={r.usage} />
       </div></Scrolled>
     )}</Fetched>
@@ -180,9 +181,9 @@ function Explain({ entry }: { entry: Of<'explanation'> }) {
 function TopicForm({ entry }: { entry: Of<'topic'> }) {
   const pr = useApp((s) => s.pr)!;
   return (
-    <Fetched entry={entry} cancel text="O Claude está identificando a abordagem. Nada vai para a web ainda…" load={() => api.topic(pr.id, entry.loc, modelNow())}>{(r) => (
+    <Fetched entry={entry} cancel text={tr('O Claude está identificando a abordagem. Nada vai para a web ainda…')} load={() => api.topic(pr.id, entry.loc, modelNow())}>{(r) => (
       <Scrolled entry={entry}><div className="pad explain"><h3>{r.approach}</h3><p><Rich text={r.here} /></p>
-        <h3>O que será pesquisado</h3><p className="muted">Só este texto sai para a web. O código não é enviado à busca. Edite à vontade.</p>
+        <h3>{tr('O que será pesquisado')}</h3><p className="muted">{tr('Só este texto sai para a web. O código não é enviado à busca. Edite à vontade.')}</p>
         <TopicText entry={entry} text={entry.text ?? r.topic} />
       </div></Scrolled>
     )}</Fetched>
@@ -192,32 +193,32 @@ function TopicText({ entry, text }: { entry: Of<'topic'>; text: string }) {
   const pr = useApp((s) => s.pr)!;
   const { data: names } = useQuery({ queryKey: ['panel', entry.id, 'leaks', text], queryFn: () => api.leaks(pr.id, entry.loc, text), placeholderData: keepPreviousData });
   return <>
-    <Textarea rows={4} aria-label="O que será pesquisado" value={text} onChange={(e) => patchPanel(entry.id, { text: e.target.value })} />
-    {!!names?.length && <Banner text icon={TriangleAlert}>Estes nomes aparecem no código: {names.join(', ')}. Se não forem públicos, tire-os antes de pesquisar.</Banner>}
-    <div className="row"><Button variant="primary" onClick={() => text.trim() && push({ kind: 'research', topic: text.trim() })}><Globe className="icon" />Pesquisar na web</Button></div>
+    <Textarea rows={4} aria-label={tr('O que será pesquisado')} value={text} onChange={(e) => patchPanel(entry.id, { text: e.target.value })} />
+    {!!names?.length && <Banner text icon={TriangleAlert}>{tr('Estes nomes aparecem no código:')}{' '}{names.join(', ')}{tr('. Se não forem públicos, tire-os antes de pesquisar.')}</Banner>}
+    <div className="row"><Button variant="primary" onClick={() => text.trim() && push({ kind: 'research', topic: text.trim() })}><Globe className="icon" />{tr('Pesquisar na web')}</Button></div>
   </>;
 }
 function Researched({ entry }: { entry: Of<'research'> }) {
   const pr = useApp((s) => s.pr)!;
   return (
-    <Fetched entry={entry} cancel text="O Claude está pesquisando na web…" load={() => api.research(pr.id, entry.topic, modelNow())}>{(r) => (
+    <Fetched entry={entry} cancel text={tr('O Claude está pesquisando na web…')} load={() => api.research(pr.id, entry.topic, modelNow())}>{(r) => (
       <Scrolled entry={entry}><div className="pad explain"><p className="muted">{entry.topic}</p><p><Rich text={r.explanation} /></p>
-        <h3>Quando é uma boa escolha</h3><p><Rich text={r.fits} /></p>
-        {r.tradeoffs.length > 0 && <><h3>Custos e erros comuns</h3><Bullets items={r.tradeoffs} /></>}
-        {r.alternatives.length > 0 && <><h3>Alternativas</h3><ul>{r.alternatives.map((a) => <li key={a.name}><strong>{a.name}: </strong><Rich text={a.when} /></li>)}</ul></>}
-        <h3>Fontes</h3>{r.sources.length ? <ul>{r.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank">{x.title}</a><div className="muted path">{new URL(x.url).hostname}</div></li>)}</ul> : <p className="muted">A resposta não citou páginas que tenham vindo da busca. Trate-a com cautela.</p>}
-        <p className="muted">Buscas feitas: {r.searches.map((q) => `"${q}"`).join(', ') || 'nenhuma'}</p><UsageNote u={r.usage} />
+        <h3>{tr('Quando é uma boa escolha')}</h3><p><Rich text={r.fits} /></p>
+        {r.tradeoffs.length > 0 && <><h3>{tr('Custos e erros comuns')}</h3><Bullets items={r.tradeoffs} /></>}
+        {r.alternatives.length > 0 && <><h3>{tr('Alternativas')}</h3><ul>{r.alternatives.map((a) => <li key={a.name}><strong>{a.name}: </strong><Rich text={a.when} /></li>)}</ul></>}
+        <h3>{tr('Fontes')}</h3>{r.sources.length ? <ul>{r.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank">{x.title}</a><div className="muted path">{new URL(x.url).hostname}</div></li>)}</ul> : <p className="muted">{tr('A resposta não citou páginas que tenham vindo da busca. Trate-a com cautela.')}</p>}
+        <p className="muted">{tr('Buscas feitas:')}{' '}{r.searches.map((q) => `"${q}"`).join(', ') || tr('nenhuma')}</p><UsageNote u={r.usage} />
       </div></Scrolled>
     )}</Fetched>
   );
 }
-const RELATED = { yes: ['high', 'Causada por esta PR'], no: ['low', 'Não parece causada por esta PR'], unclear: ['medium', 'Causa incerta'] };
+const RELATED = { yes: ['high', tr('Causada por esta PR')], no: ['low', tr('Não parece causada por esta PR')], unclear: ['medium', tr('Causa incerta')] };
 function Failed({ entry, check }: { entry: Entry; check: Check }) {
   const pr = useApp((s) => s.pr)!;
   return (
-    <Fetched entry={entry} cancel text="O Claude está lendo o log…" load={() => api.explainCheck(pr.id, check.job!, check.name, modelNow())}>{(r) => (
+    <Fetched entry={entry} cancel text={tr('O Claude está lendo o log…')} load={() => api.explainCheck(pr.id, check.job!, check.name, modelNow())}>{(r) => (
       <Scrolled entry={entry}><div className="pad explain"><p><Tag className={RELATED[r.related][0]}>{RELATED[r.related][1]}</Tag></p><p><Rich text={r.cause} /></p>
-        <h3>O que indica isso</h3><p><Rich text={r.why} /></p><h3>Como resolver</h3><p><Rich text={r.fix} /></p><Refs list={r.refs} /><UsageNote u={r.usage} />
+        <h3>{tr('O que indica isso')}</h3><p><Rich text={r.why} /></p><h3>{tr('Como resolver')}</h3><p><Rich text={r.fix} /></p><Refs list={r.refs} /><UsageNote u={r.usage} />
       </div></Scrolled>
     )}</Fetched>
   );
@@ -228,13 +229,13 @@ const prNumber = (title: string) => [/\(#(\d+)\)/, /^Merge pull request #(\d+)/,
 function Blame({ entry }: { entry: Of<'history'> }) {
   const pr = useApp((s) => s.pr)!;
   return (
-    <Fetched entry={entry} text="Consultando o git…" load={() => api.history(pr.id, entry.loc)}>{(commits) => (
+    <Fetched entry={entry} text={tr('Consultando o git…')} load={() => api.history(pr.id, entry.loc)}>{(commits) => (
       <Scrolled entry={entry}><div className="pad explain"><p className="path muted">{entry.loc.path}</p>{commits.map((c) => {
         const number = prNumber(c.title);
         return (
-          <article key={c.sha} className="card"><div className="comment-head"><strong>{c.title}</strong>{c.inPr && <Chip className="info">Desta PR</Chip>}</div>
-            <p className="muted">{c.author}, {ago(c.date)} · {plural(c.lines.length, 'linha', 'linhas')} deste trecho</p>{c.body && <p className="plain">{c.body}</p>}
-            <div className="row">{c.url ? <a href={c.url} target="_blank">{c.sha.slice(0, 7)}</a> : <span className="muted">{pr.local && c.sha === pr.sha ? 'ainda sem commit' : `${c.sha.slice(0, 7)}, só nesta máquina`}</span>}{number && <a href={prUrl(pr.repo, number)} target="_blank">PR #{number}</a>}</div>
+          <article key={c.sha} className="card"><div className="comment-head"><strong>{c.title}</strong>{c.inPr && <Chip className="info">{tr('Desta PR')}</Chip>}</div>
+            <p className="muted">{c.author}, {ago(c.date)} · {plural(c.lines.length, tr('linha'), tr('linhas'))}{' '}{tr('deste trecho')}</p>{c.body && <p className="plain">{c.body}</p>}
+            <div className="row">{c.url ? <a href={c.url} target="_blank">{c.sha.slice(0, 7)}</a> : <span className="muted">{pr.local && c.sha === pr.sha ? tr('ainda sem commit') : tr('{v0}, só nesta máquina', { v0: c.sha.slice(0, 7) })}</span>}{number && <a href={prUrl(pr.repo, number)} target="_blank">{tr('PR #')}{number}</a>}</div>
           </article>
         );
       })}</div></Scrolled>

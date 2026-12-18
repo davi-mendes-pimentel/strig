@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import { systemEnv } from './git.ts';
 import DEFAULTS_JSON from './servers.json' with { type: 'json' };
 import type { Failure, Json, Program, ServerSpec, Source } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const exec = promisify(execFile);
 const DEFAULTS = DEFAULTS_JSON as Source[];
@@ -18,23 +19,23 @@ const MAX_DOWNLOAD = 500 * 2 ** 20;
 const words = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x);
 // Confere e devolve só os campos conhecidos. O arquivo pode ter vindo de outra pessoa.
 export function checkSources(list: unknown): Source[] {
-  if (!Array.isArray(list)) throw new Error('As fontes precisam ser uma lista.');
+  if (!Array.isArray(list)) throw new Error(tr('As fontes precisam ser uma lista.'));
   const names = new Set<string>();
   return list.map((s: Json) => {
     const fail = (why: string) => {
-      throw new Error(`Fonte "${s?.name ?? 'sem nome'}": ${why}`);
+      throw new Error(tr('Fonte "{v0}": {why}', { v0: s?.name ?? tr('sem nome'), why }));
     };
     if (typeof s?.name !== 'string' || !s.name.trim()) fail('falta o nome.');
     if (names.has(s.name) || !names.add(s.name)) fail('nome repetido.');
-    if (!words(s.ext) || !s.ext.every((e: string) => /^[\w+-]+$/.test(e))) fail('"ext" deve listar extensões sem ponto, como ["py"].');
-    if (s.local !== undefined && !(Array.isArray(s.local) && s.local.every(words))) fail('"local" deve ser uma lista de comandos, como [["pylsp"]].');
+    if (!words(s.ext) || !s.ext.every((e: string) => /^[\w+-]+$/.test(e))) fail(tr('"ext" deve listar extensões sem ponto, como ["py"].'));
+    if (s.local !== undefined && !(Array.isArray(s.local) && s.local.every(words))) fail(tr('"local" deve ser uma lista de comandos, como [["pylsp"]].'));
     if (s.builtin !== undefined && !Object.hasOwn(BUILTIN, s.builtin)) fail('"builtin" desconhecido.');
     if (s.url !== undefined && !(URL.canParse(s.url) && new URL(s.url).protocol === 'https:')) fail('"url" deve usar https.');
-    if (s.url !== undefined && !/^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(s.integrity ?? '')) fail('todo download precisa de "integrity", como "sha256-…".');
-    if (s.go !== undefined && !/^[\w.-]+(\/[\w.-]+)+@v[\w.+-]+$/.test(s.go)) fail('"go" deve ser um módulo com versão fixa, como "golang.org/x/tools/gopls@v0.25.0".');
-    if (s.url !== undefined && s.go !== undefined) fail('use "url" ou "go", não os dois.');
-    if ((s.url ?? s.go) !== undefined && !(words(s.command) && s.command.some((c: string) => c.includes('{dir}')))) fail('"command" precisa indicar o programa instalado com {dir}.');
-    if (!s.local?.length && !s.builtin && !s.url && !s.go) fail('informe "local", "url" ou "go".');
+    if (s.url !== undefined && !/^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(s.integrity ?? '')) fail(tr('todo download precisa de "integrity", como "sha256-…".'));
+    if (s.go !== undefined && !/^[\w.-]+(\/[\w.-]+)+@v[\w.+-]+$/.test(s.go)) fail(tr('"go" deve ser um módulo com versão fixa, como "golang.org/x/tools/gopls@v0.25.0".'));
+    if (s.url !== undefined && s.go !== undefined) fail(tr('use "url" ou "go", não os dois.'));
+    if ((s.url ?? s.go) !== undefined && !(words(s.command) && s.command.some((c: string) => c.includes('{dir}')))) fail(tr('"command" precisa indicar o programa instalado com {dir}.'));
+    if (!s.local?.length && !s.builtin && !s.url && !s.go) fail(tr('informe "local", "url" ou "go".'));
     const { name, ext, risky, local, builtin, url, integrity, go, command } = s;
     return JSON.parse(JSON.stringify({ name, ext: ext.map((e: string) => e.toLowerCase()), risky: risky === true || undefined, local, builtin, url, integrity, go, command }));
   });
@@ -107,22 +108,22 @@ export async function locate(s: Source, base: string): Promise<(Program & Pick<S
 
 async function download({ url = '', integrity = '' }: Source) {
   const res = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) });
-  if (!res.ok) throw new Error(`O download falhou (${res.status}).`);
-  if (Number(res.headers.get('content-length')) > MAX_DOWNLOAD) throw new Error('O arquivo é grande demais.');
+  if (!res.ok) throw new Error(tr('O download falhou ({status}).', { status: res.status }));
+  if (Number(res.headers.get('content-length')) > MAX_DOWNLOAD) throw new Error(tr('O arquivo é grande demais.'));
   const data = Buffer.from(await res.arrayBuffer());
   const [algorithm, expected] = [integrity.slice(0, 6), integrity.slice(7)];
-  if (createHash(algorithm).update(data).digest('base64') !== expected) throw new Error('O arquivo baixado não confere com a integridade informada na fonte. Nada foi instalado.');
+  if (createHash(algorithm).update(data).digest('base64') !== expected) throw new Error(tr('O arquivo baixado não confere com a integridade informada na fonte. Nada foi instalado.'));
   return data;
 }
 
 export async function install(s: Source, base: string) {
-  if (!s.url && !s.go) throw new Error('Esta fonte não tem instalação automática. Instale o programa pelo seu sistema.');
+  if (!s.url && !s.go) throw new Error(tr('Esta fonte não tem instalação automática. Instale o programa pelo seu sistema.'));
   await mkdir(base, { recursive: true, mode: 0o700 });
   const tmp = await mkdtemp(join(base, '.tmp-')); // só vai para o lugar definitivo depois de completo
   try {
     if (s.go) {
       const go = await which('go');
-      if (!go) throw new Error('Para instalar este servidor, é preciso ter o Go na máquina.');
+      if (!go) throw new Error(tr('Para instalar este servidor, é preciso ter o Go na máquina.'));
       await exec(go, ['install', s.go], { cwd: tmp, env: { ...systemEnv(), GOBIN: tmp }, timeout: 10 * 60_000, maxBuffer: 2 ** 24 }).catch((e: Failure) => {
         throw new Error(`go install falhou: ${(e.stderr || e.message).trim().slice(-500)}`);
       });
@@ -141,7 +142,7 @@ export async function install(s: Source, base: string) {
     }
     const dir = folder(s, base);
     await access(installed(s, base).file.replace(dir, tmp)).catch(() => {
-      throw new Error('O pacote não contém o programa indicado em "command".');
+      throw new Error(tr('O pacote não contém o programa indicado em "command".'));
     });
     await rm(dir, { recursive: true, force: true });
     await rename(tmp, dir);

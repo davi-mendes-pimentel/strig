@@ -2,6 +2,7 @@ import { Maximize2, Minus, Plus, Scan } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { errorText } from '@/lib/format';
 import { IconButton } from './ui/button';
+import { tr } from '../../../shared/i18n.ts';
 
 const query = matchMedia('(prefers-color-scheme: dark)');
 const subscribe = (fn: () => void) => {
@@ -149,7 +150,7 @@ export function Mermaid({ source, visible, onNode, selected, id, label, children
         view.current!.show(ref.current.querySelector('svg')!);
         select();
       },
-      (e) => alive && ref.current && (ref.current.textContent = `Não foi possível desenhar o diagrama: ${errorText(e)}`));
+      (e) => alive && ref.current && (ref.current.textContent = tr('Não foi possível desenhar o diagrama: {errorText}', { errorText: errorText(e) })));
     return () => void (alive = false);
   }, [source, visible, dark]);
   useEffect(select, [selected]);
@@ -163,10 +164,10 @@ export function Mermaid({ source, visible, onNode, selected, id, label, children
   return (
     <div className="diagram" ref={frame}>
       <div className="diagram-tools">
-        <IconButton label="Afastar" onClick={() => view.current!.zoom(0.8)}><Minus className="icon" /></IconButton>
-        <IconButton label="Aproximar" title="Aproximar (Ctrl e a roda do mouse)" onClick={() => view.current!.zoom(1.25)}><Plus className="icon" /></IconButton>
-        <IconButton label="Enquadrar" onClick={() => view.current!.fit(true)}><Scan className="icon" /></IconButton>
-        <IconButton label="Tela cheia" run={() => (document.fullscreenElement ? document.exitFullscreen() : frame.current!.requestFullscreen())}><Maximize2 className="icon" /></IconButton>
+        <IconButton label={tr('Afastar')} onClick={() => view.current!.zoom(0.8)}><Minus className="icon" /></IconButton>
+        <IconButton label={tr('Aproximar')} title={tr('Aproximar (Ctrl e a roda do mouse)')} onClick={() => view.current!.zoom(1.25)}><Plus className="icon" /></IconButton>
+        <IconButton label={tr('Enquadrar')} onClick={() => view.current!.fit(true)}><Scan className="icon" /></IconButton>
+        <IconButton label={tr('Tela cheia')} run={() => (document.fullscreenElement ? document.exitFullscreen() : frame.current!.requestFullscreen())}><Maximize2 className="icon" /></IconButton>
       </div>
       <div id={id} className={`graph ${onNode ? 'choosable' : ''}`} ref={ref} role="group" aria-label={label} tabIndex={0} onPointerOver={point} onPointerLeave={clear} onFocus={point} onBlur={clear}
         onClick={(e) => !view.current!.wasDrag() && choose(e.target)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && choose(e.target) && e.preventDefault()} />

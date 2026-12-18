@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { place } from '../shared/repo.ts';
 import type { Commit, FileStatus, RawFile } from '../shared/types.ts';
 import type { Clone, Failure, GitAuth, SourceTexts } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const exec = promisify(execFile);
 
@@ -33,8 +34,8 @@ export async function git(dir: string, args: string[], auth?: GitAuth | null, en
     return (await run).stdout;
   } catch (error) {
     const e = error as Failure;
-    if (e.code === 'ENOENT') throw new Error('O git não está instalado.');
-    if (e.killed) throw new Error('O git demorou demais ou devolveu dados demais.');
+    if (e.code === 'ENOENT') throw new Error(tr('O git não está instalado.'));
+    if (e.killed) throw new Error(tr('O git demorou demais ou devolveu dados demais.'));
     // alguns comandos usam o código de saída como resposta: quem chama decide
     throw Object.assign(new Error(`git ${args[0]} falhou: ${(e.stderr || e.message).trim()}`), { code: e.code, stdout: e.stdout });
   }
@@ -52,7 +53,7 @@ export function remoteFor(remotes: string, repo: string) {
 
 export async function checkClone(dir: string, repo: string) {
   const remote = remoteFor(await git(dir, ['remote', '-v']), repo);
-  if (!remote) throw new Error(`A pasta ${dir} não tem um remote apontando para ${place(repo).path} no ${place(repo).name}.`);
+  if (!remote) throw new Error(tr('A pasta {dir} não tem um remote apontando para {path} no {name}.', { dir, path: place(repo).path, name: place(repo).name }));
   return { dir, remote };
 }
 
@@ -93,7 +94,7 @@ export async function ensureCommits({ dir, remote }: Clone, shas: string[], auth
 export async function pushCommit({ dir }: Pick<Clone, 'dir'>, to: string, sha: string, branch: string, auth?: GitAuth | null) {
   const args = ['push', '--quiet', to, `${sha}:refs/heads/${branch}`];
   await git(dir, args).catch(async (e) => {
-    if (/non-fast-forward|fetch first|stale info/i.test(e.message)) throw new Error('Alguém enviou commits a esta branch depois que você a abriu. Nada foi enviado. Recarregue e resolva de novo.');
+    if (/non-fast-forward|fetch first|stale info/i.test(e.message)) throw new Error(tr('Alguém enviou commits a esta branch depois que você a abriu. Nada foi enviado. Recarregue e resolva de novo.'));
     if (!auth) throw e;
     await git(dir, args, auth).catch(() => { throw e; });
   });
@@ -124,7 +125,7 @@ export function parseDiff(nameStatus: string, numstat: string, patch: string) {
 export async function diffPr(clone: Clone, base: string, head: string, auth?: GitAuth | null, from?: string) {
   await ensureCommits(clone, [base, head], auth, from);
   const mergeBase = (await git(clone.dir, ['merge-base', base, head]).catch(() => {
-    throw new Error('Não há ancestral comum no clone. Se ele for raso, rode "git fetch --unshallow" nele.');
+    throw new Error(tr('Não há ancestral comum no clone. Se ele for raso, rode "git fetch --unshallow" nele.'));
   })).trim();
   return treeDiff(clone.dir, mergeBase, head);
 }
@@ -140,9 +141,9 @@ async function treeDiff(dir: string, from: string, to: string, paths: string[] =
 // destino num merge ou rebase; por isso a versão antiga é antes levada, em memória, para a base atual.
 export async function diffSince(clone: Clone, base: string, since: string, head: string, auth?: GitAuth | null) {
   // `since` pode vir de um arquivo importado; não pode virar opção do git
-  if (!/^[0-9a-f]{40,64}$/.test(since)) throw new Error('Commit inválido.');
+  if (!/^[0-9a-f]{40,64}$/.test(since)) throw new Error(tr('Commit inválido.'));
   await ensureCommits(clone, [since], auth, clone.from).catch(() => {
-    throw new Error(`O commit ${since.slice(0, 7)} não está mais disponível no clone nem no servidor.`);
+    throw new Error(tr('O commit {v0} não está mais disponível no clone nem no servidor.', { v0: since.slice(0, 7) }));
   });
   const { dir } = clone;
   const mergeBase = (await git(dir, ['merge-base', base, head])).trim();

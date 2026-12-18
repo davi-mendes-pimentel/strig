@@ -3,6 +3,7 @@ import { dirname } from 'node:path/posix';
 import { isTest, parsePatch } from '../shared/patch.ts';
 import type { Area, DepChange, EnvChange, InfraFacts, PrFile, ScriptChange } from '../shared/types.ts';
 import type { Json } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 interface Dep { name: string; version: string; kind: string }
 interface Tools {
@@ -172,11 +173,11 @@ export async function infraFacts(files: Pick<PrFile, 'path' | 'previous' | 'stat
 // Resumo para o prompt. Só nomes e versões, nunca valores de variáveis.
 export function infraText({ env, deps, scripts, areas, stale }: Omit<InfraFacts, 'unread'>) {
   const out = [
-    ...env.map((v) => `- variável de ambiente ${v.change === 'added' ? `nova: ${v.name}${v.documented ? '' : ' (não aparece em .env de exemplo nem na documentação)'}` : `não usada mais: ${v.name}`}, em ${v.places[0].path}`),
-    ...deps.slice(0, 100).map((d) => `- biblioteca (${d.kind}) ${d.change === 'added' ? `adicionada: ${d.name} ${d.to}` : d.change === 'removed' ? `removida: ${d.name}` : `atualizada: ${d.name} ${d.from} -> ${d.to}`}, em ${d.file}`),
-    ...scripts.map((s) => `- ${s.group === 'scripts' ? 'comando' : 'versão de runtime'} "${s.name}" ${s.to === null ? 'removido' : s.from === null ? 'adicionado' : 'alterado'} em ${s.file}`),
-    ...stale.map((s) => `- ${s.file} mudou as bibliotecas, mas ${s.lock} não mudou`),
-    ...areas.slice(0, 50).map((a) => `- arquivo de ${a.area}: ${a.path} (${a.status})`),
+    ...env.map((v) => tr('- variável de ambiente {v0}, em {path}', { v0: v.change === 'added' ? `nova: ${v.name}${v.documented ? '' : tr(' (não aparece em .env de exemplo nem na documentação)')}` : tr('não usada mais: {name}', { name: v.name }), path: v.places[0].path })),
+    ...deps.slice(0, 100).map((d) => tr('- biblioteca ({kind}) {v1}, em {file}', { kind: d.kind, v1: d.change === 'added' ? `adicionada: ${d.name} ${d.to}` : d.change === 'removed' ? `removida: ${d.name}` : `atualizada: ${d.name} ${d.from} -> ${d.to}`, file: d.file })),
+    ...scripts.map((s) => tr('- {v0} "{name}" {v2} em {file}', { v0: s.group === 'scripts' ? tr('comando') : tr('versão de runtime'), name: s.name, v2: s.to === null ? tr('removido') : s.from === null ? tr('adicionado') : tr('alterado'), file: s.file })),
+    ...stale.map((s) => tr('- {file} mudou as bibliotecas, mas {lock} não mudou', { file: s.file, lock: s.lock })),
+    ...areas.slice(0, 50).map((a) => tr('- arquivo de {area}: {path} ({status})', { area: a.area, path: a.path, status: a.status })),
   ];
   return out.join('\n');
 }

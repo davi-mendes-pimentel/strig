@@ -2,6 +2,7 @@ import { checkReview } from './pr.ts';
 import { parsePrUrl, place } from '../shared/repo.ts';
 import type { Check, Comment, Discussion, MergeInfo, MergeOptions, PrItem, Verdict, Preview, ReviewInput, Thread } from '../shared/types.ts';
 import type { Json, Meta, PrRef } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const API = 'https://api.github.com';
 
@@ -18,18 +19,18 @@ async function get(path: string, token?: string, body?: Json, { method = 'POST',
   if (res.ok) return res[as]();
   const { message = '', errors }: Json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('GitHub recusou o token. Confira-o em Configurações.');
-  if (res.status === 404) throw new Error('Não encontrado no GitHub. Se o repositório for privado, o token precisa ter acesso de leitura a ele.');
-  if (res.headers.get('x-ratelimit-remaining') === '0') throw new Error('Limite de requisições do GitHub atingido. Configure um token ou aguarde.');
-  if (res.status === 403 && body) throw new Error(`O GitHub não permitiu a operação. O token precisa de escrita em "Pull requests" e, para mesclar, em "Contents" (ou do escopo "repo"). ${message}`);
+  if (res.status === 404) throw new Error(tr('Não encontrado no GitHub. Se o repositório for privado, o token precisa ter acesso de leitura a ele.'));
+  if (res.headers.get('x-ratelimit-remaining') === '0') throw new Error(tr('Limite de requisições do GitHub atingido. Configure um token ou aguarde.'));
+  if (res.status === 403 && body) throw new Error(tr('O GitHub não permitiu a operação. O token precisa de escrita em "Pull requests" e, para mesclar, em "Contents" (ou do escopo "repo"). {message}', { message }));
   const details = errors?.map((e: Json) => e.message ?? e).join('; ');
   throw new Error(`GitHub respondeu ${res.status}: ${message}${details ? ` (${details})` : ''}`);
 }
 
 async function graphql(query: string, variables: Json, token: string | undefined) {
-  if (!token) throw new Error('Informe o token do GitHub em Configurações.');
+  if (!token) throw new Error(tr('Informe o token do GitHub em Configurações.'));
   const { data, errors } = await get('/graphql', token, { query, variables });
   // Um campo sem permissão vira null com erro; só é fatal se nada veio.
-  if (errors?.length && !Object.values(data ?? {}).some(Boolean)) throw new Error(`GitHub: ${errors.map((e: Json) => e.message).join('; ')}`);
+  if (errors?.length && !Object.values(data ?? {}).some(Boolean)) throw new Error(tr('GitHub: {v0}', { v0: errors.map((e: Json) => e.message).join('; ') }));
   return data;
 }
 
@@ -62,7 +63,7 @@ async function searchPrs(qualifier: string, token: string | undefined) {
 }
 
 export async function fetchHome(token?: string) {
-  if (!token) throw new Error('Informe o token do GitHub em Configurações.');
+  if (!token) throw new Error(tr('Informe o token do GitHub em Configurações.'));
   const [toReview, done, mine, repos] = await Promise.all([
     searchPrs('review-requested:@me', token),
     searchPrs('reviewed-by:@me -author:@me', token),
@@ -96,7 +97,7 @@ export async function fetchBranchMeta({ repo: name, branch = '' }: { repo: strin
       defaultBranchRef { name target { oid } }
       ref(qualifiedName: $ref) { target { oid ... on Commit { messageHeadline author { name } } } } } }`,
     { owner, repo, ref: `refs/heads/${branch}` }, token);
-  if (!r?.ref) throw new Error(`A branch ${branch} não existe mais no GitHub.`);
+  if (!r?.ref) throw new Error(tr('A branch {branch} não existe mais no GitHub.', { branch }));
   return {
     title: branch,
     user: { login: r.ref.target.author?.name },
@@ -135,7 +136,7 @@ export async function fetchDiscussion({ repo: name, number }: Pick<PrRef, 'repo'
           id isResolved isOutdated path line startLine diffSide comments(first: 100) { nodes { ${COMMENT} } } } } } } }`,
       { owner, repo, number, after }, token);
     const page: Json = repository?.pullRequest;
-    if (!page) throw new Error('Não foi possível ler os comentários desta PR.');
+    if (!page) throw new Error(tr('Não foi possível ler os comentários desta PR.'));
     first ??= page;
     for (const t of page.reviewThreads.nodes) {
       threads.push({ id: t.id, resolved: t.isResolved, outdated: t.isOutdated, path: t.path, line: t.isOutdated ? null : t.line, start: t.startLine, side: t.diffSide, comments: t.comments.nodes.map(toComment) });
@@ -162,7 +163,7 @@ export async function fetchDiscussion({ repo: name, number }: Pick<PrRef, 'repo'
 
 export function toReviewPayload(sha: string, { event, body, comments }: ReviewInput) {
   checkReview({ event, body, comments });
-  if (event === 'REQUEST_CHANGES' && !body.trim()) throw new Error('Para pedir mudanças, o GitHub exige um resumo.');
+  if (event === 'REQUEST_CHANGES' && !body.trim()) throw new Error(tr('Para pedir mudanças, o GitHub exige um resumo.'));
   return {
     commit_id: sha,
     event,
@@ -222,7 +223,7 @@ export async function fetchChecks({ repo: name, number }: Pick<PrRef, 'repo' | '
 }
 
 export const fetchJobLog = (pr: PrRef, job: number | string, token: string | undefined) => get(`/repos/${pr.repo}/actions/jobs/${Number(job)}/logs`, token, null, { as: 'text' }).catch((e) => {
-  throw new Error(/Não encontrado|403/.test(e.message) ? 'O log não está disponível. Ele pode ter expirado, o job pode não ter terminado, ou falta ao token a permissão "Actions" (leitura).' : e.message);
+  throw new Error(/Não encontrado|403/.test(e.message) ? tr('O log não está disponível. Ele pode ter expirado, o job pode não ter terminado, ou falta ao token a permissão "Actions" (leitura).') : e.message);
 });
 // ---------- Merge ----------
 const METHODS: Record<string, string> = { MERGE: 'merge', SQUASH: 'squash', REBASE: 'rebase' };
@@ -234,18 +235,18 @@ export async function fetchMergeInfo({ repo: name, number, sha }: PrRef, token?:
       pullRequest(number: $number) { state isDraft mergeable mergeStateStatus reviewDecision headRefOid } } }`,
     { owner, repo, number }, token);
   const pr = r?.pullRequest;
-  if (!pr) throw new Error('Não foi possível consultar a PR.');
+  if (!pr) throw new Error(tr('Não foi possível consultar a PR.'));
   const methods = [r.mergeCommitAllowed && 'merge', r.squashMergeAllowed && 'squash', r.rebaseMergeAllowed && 'rebase'].filter((m): m is string => !!m);
-  const blocked = pr.state !== 'OPEN' ? 'A PR não está mais aberta.'
-    : pr.isDraft ? 'A PR ainda é um rascunho.'
-      : pr.headRefOid !== sha ? 'A PR recebeu commits novos. Recarregue-a e revise-os antes de mesclar.'
-        : pr.mergeable === 'CONFLICTING' ? 'Há conflitos com a branch de destino.'
-          : !['WRITE', 'MAINTAIN', 'ADMIN'].includes(r.viewerPermission) ? 'Sua conta não tem permissão de escrita neste repositório.'
-            : !methods.length ? 'O repositório não permite nenhum método de merge por aqui.' : null;
+  const blocked = pr.state !== 'OPEN' ? tr('A PR não está mais aberta.')
+    : pr.isDraft ? tr('A PR ainda é um rascunho.')
+      : pr.headRefOid !== sha ? tr('A PR recebeu commits novos. Recarregue-a e revise-os antes de mesclar.')
+        : pr.mergeable === 'CONFLICTING' ? tr('Há conflitos com a branch de destino.')
+          : !['WRITE', 'MAINTAIN', 'ADMIN'].includes(r.viewerPermission) ? tr('Sua conta não tem permissão de escrita neste repositório.')
+            : !methods.length ? tr('O repositório não permite nenhum método de merge por aqui.') : null;
   return { blocked, methods, method: methods.includes(METHODS[r.viewerDefaultMergeMethod]) ? METHODS[r.viewerDefaultMergeMethod] : methods[0], state: pr.mergeStateStatus, decision: pr.reviewDecision };
 }
 export function toMergePayload(sha: string, { method, title, message }: MergeOptions) {
-  if (!Object.values(METHODS).includes(method)) throw new Error('Método de merge inválido.');
+  if (!Object.values(METHODS).includes(method)) throw new Error(tr('Método de merge inválido.'));
   // com `sha`, o GitHub recusa se alguém enviou commits depois do que foi revisado
   return { sha, merge_method: method, ...(method !== 'rebase' && title?.trim() && { commit_title: title.trim(), commit_message: message ?? '' }) };
 }

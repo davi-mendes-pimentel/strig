@@ -4,6 +4,7 @@ import { isTest } from '../shared/patch.ts';
 import { branchUrl, prUrl } from '../shared/repo.ts';
 import type { Log, PrFile, PrStatus, RawFile, ReviewInput, Target } from '../shared/types.ts';
 import type { Meta, PrBase } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 // Gerados/minificados: gastam tokens sem agregar à revisão. A UI lista o que ficou de fora.
 const GENERATED = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|Cargo\.lock|poetry\.lock|uv\.lock|composer\.lock|Gemfile\.lock|go\.sum)$|\.min\.(js|css)$|\.map$/;
@@ -14,10 +15,10 @@ export const needsSource = (f: PrFile) => !f.omitted && !PROSE.test(f.path) && !
 
 export const isGenerated = (path: string) => GENERATED.test(path);
 const omittedReason = (f: RawFile) =>
-  isGenerated(f.path) ? 'arquivo gerado' : f.binary ? 'binário' : !f.patch && f.status !== 'renamed' ? 'sem mudança de conteúdo' : null;
+  isGenerated(f.path) ? tr('arquivo gerado') : f.binary ? tr('binário') : !f.patch && f.status !== 'renamed' ? tr('sem mudança de conteúdo') : null;
 
 // Uma PR ({ repo, number }), uma branch ainda sem PR ({ repo, branch }) ou algo desta máquina ({ repo, branch, local }).
-export const targetId = ({ repo, number, branch, local }: Target) => (local ? `${repo}, ${local === 'work' ? 'alterações locais' : local === 'branch' ? `branch local ${branch}` : local.slice(0, 13)}` : number ? `${repo}#${number}` : `${repo}@${branch}`);
+export const targetId = ({ repo, number, branch, local }: Target) => (local ? `${repo}, ${local === 'work' ? tr('alterações locais') : local === 'branch' ? `branch local ${branch}` : local.slice(0, 13)}` : number ? `${repo}#${number}` : `${repo}@${branch}`);
 
 // meta: { title, body, user: { login }, state, merged, draft, base: { ref, sha }, head: { ref, sha } }
 export function toPr(ref: Target, meta: Meta, files: RawFile[]): PrBase {
@@ -32,7 +33,7 @@ export function toPr(ref: Target, meta: Meta, files: RawFile[]): PrBase {
     url: local ? null : number ? prUrl(repo, number) : branchUrl(repo, branch!),
     title: meta.title,
     body: meta.body ?? '',
-    author: meta.user?.login ?? 'desconhecido',
+    author: meta.user?.login ?? tr('desconhecido'),
     state: meta.merged ? 'merged' : meta.draft && meta.state === 'open' ? 'draft' : ((meta.state ?? 'branch') as PrStatus),
     base: meta.base.ref,
     head: meta.head.ref,
@@ -47,8 +48,8 @@ export const describeFiles = (files: RawFile[]): PrFile[] => files.map((f) => ({
 
 const EVENTS = ['COMMENT', 'APPROVE', 'REQUEST_CHANGES'];
 export function checkReview({ event, body, comments }: ReviewInput) {
-  if (!EVENTS.includes(event)) throw new Error('Tipo de revisão inválido.');
-  if (event === 'COMMENT' && !body.trim() && !comments.length) throw new Error('Escreva um resumo ou ao menos um comentário.');
+  if (!EVENTS.includes(event)) throw new Error(tr('Tipo de revisão inválido.'));
+  if (event === 'COMMENT' && !body.trim() && !comments.length) throw new Error(tr('Escreva um resumo ou ao menos um comentário.'));
 }
 
 // Tira horário e cores, e recorta em volta do primeiro erro: { lines, focus, cut }

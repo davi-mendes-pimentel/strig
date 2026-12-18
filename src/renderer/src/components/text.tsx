@@ -7,6 +7,7 @@ import { ago } from '@/lib/format';
 import { highlight } from '@/lib/highlight';
 import { goTo, useApp } from '@/lib/store';
 import { Button } from './ui/button';
+import { tr } from '../../../shared/i18n.ts';
 
 // Texto do modelo ou do usuário com `código` em destaque, sem interpretar HTML.
 export const Rich = ({ text }: { text: string }) => String(text).split(/(`[^`\n]+`)/).filter(Boolean).map((p, i) => (/^`[^`]+`$/.test(p) ? <code key={i}>{p.slice(1, -1)}</code> : p));
@@ -89,7 +90,7 @@ export const CodeText = memo(function CodeText({ text, language, mark, notes }: 
 });
 export const CodeBlock = ({ text, language, className = '' }: { text: string; language?: string | null; className?: string }) => (
   <pre className={`merge-code ${className}`}>
-    {text ? text.replace(/\r?\n$/, '').split(/\r?\n/).map((l, i) => <div key={i}><CodeText text={l || ' '} language={language} /></div>) : <span className="muted">(nada)</span>}
+    {text ? text.replace(/\r?\n$/, '').split(/\r?\n/).map((l, i) => <div key={i}><CodeText text={l || ' '} language={language} /></div>) : <span className="muted">{tr('(nada)')}</span>}
   </pre>
 );
 
@@ -105,7 +106,7 @@ export const Banner = ({ icon: Icon, info, text, children }: { icon: LucideIcon;
 export const CommitList = ({ commits }: { commits: Commit[] }) => (
   <ul className="commits">
     {commits.slice(0, 15).map((c) => <li key={c.sha}><code>{c.sha.slice(0, 7)}</code> {c.title} <span className="muted">{c.author}, {ago(c.date)}</span></li>)}
-    {commits.length > 15 && <li className="muted">e mais {commits.length - 15}</li>}
+    {commits.length > 15 && <li className="muted">{tr('e mais')}{' '}{commits.length - 15}</li>}
   </ul>
 );
 // Caminho de um arquivo: leva ao diff se ele faz parte da PR.

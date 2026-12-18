@@ -5,6 +5,7 @@ import { gunzip, gzip } from 'node:zlib';
 import { place } from '../shared/repo.ts';
 import type { Prep, Domain, PrState, Scenarios, ReviewDomain, StoredReview, Target, Todo } from '../shared/types.ts';
 import type { Failure, Json } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const pack = promisify(gzip), unpack = promisify(gunzip);
 const VERSION = 1; // aumentar quando o formato da análise mudar: as antigas passam a ser ignoradas
@@ -103,7 +104,7 @@ export function createStore(dir: string) {
       const e = error as Failure;
       if (e.code === 'ENOENT') return [];
       // não devolve vazio: a próxima análise sobrescreveria o mapa
-      throw new Error(`Não foi possível ler o mapa de domínios em ${domainsFile(repo)}: ${e.message}`);
+      throw new Error(tr('Não foi possível ler o mapa de domínios em {domainsFile}: {message}', { domainsFile: domainsFile(repo), message: e.message }));
     }
   };
   const writeDomains = async (repo: string, list: Json) => {
@@ -117,7 +118,7 @@ export function createStore(dir: string) {
     } catch (error) {
       const e = error as Failure;
       if (e.code === 'ENOENT') return [];
-      throw new Error(`Não foi possível ler os aprendizados em ${lessonsFile(repo)}: ${e.message}`);
+      throw new Error(tr('Não foi possível ler os aprendizados em {lessonsFile}: {message}', { lessonsFile: lessonsFile(repo), message: e.message }));
     }
   };
   const writeLessons = async (repo: string, list: Json) => {
@@ -186,7 +187,7 @@ export function createStore(dir: string) {
         const e = error as Failure;
         if (e.code === 'ENOENT') return [];
         // não devolve vazio: o próximo TODO sobrescreveria a lista
-        throw new Error(`Não foi possível ler os TODOs em ${todosFile}: ${e.message}`);
+        throw new Error(tr('Não foi possível ler os TODOs em {todosFile}: {message}', { todosFile, message: e.message }));
       }
     },
     async writeTodos(list: unknown) {
@@ -215,7 +216,7 @@ export function createStore(dir: string) {
     },
     // Junta ao que já existe: edições locais do mapa e análises mais novas prevalecem.
     async importAll(bundle: Json) {
-      if (bundle?.format !== FORMAT || bundle.version !== VERSION || typeof bundle.domains !== 'object' || !Array.isArray(bundle.reviews)) throw new Error('Este arquivo não é uma exportação do Strig compatível com esta versão.');
+      if (bundle?.format !== FORMAT || bundle.version !== VERSION || typeof bundle.domains !== 'object' || !Array.isArray(bundle.reviews)) throw new Error(tr('Este arquivo não é uma exportação do Strig compatível com esta versão.'));
       for (const [repo, list] of Object.entries(bundle.domains)) await writeDomains(repo, [...(await readDomains(repo)), ...(Array.isArray(list) ? list : [])]);
       for (const [repo, list] of Object.entries(bundle.lessons ?? {})) await writeLessons(repo, [...(Array.isArray(list) ? list : []), ...(await readLessons(repo))]);
       let reviews = 0;
@@ -231,24 +232,24 @@ export function createStore(dir: string) {
   };
 }
 
-const KIND: Record<string, string> = { security: 'segurança', fragile: 'preciosista', responsive: 'responsividade', fluid: 'fluidez' };
-const LEVEL: Record<string, string> = { low: 'baixo', medium: 'médio', high: 'alto', critical: 'crítico' };
+const KIND: Record<string, string> = { security: tr('segurança'), fragile: tr('preciosista'), responsive: tr('responsividade'), fluid: tr('fluidez') };
+const LEVEL: Record<string, string> = { low: tr('baixo'), medium: tr('médio'), high: tr('alto'), critical: tr('crítico') };
 export function toMarkdown({ exported, domains, lessons = {}, reviews }: { exported: string; domains: Record<string, Domain[]>; lessons?: Record<string, string[]>; reviews: StoredReview[] }) {
   const repos = [...new Set([...Object.keys(domains), ...Object.keys(lessons), ...reviews.map((r) => r.repo.toLowerCase())])].sort();
-  const out = ['# Conhecimento do Strig', '', `Exportado em ${exported}.`];
+  const out = ['# Conhecimento do Strig', '', tr('Exportado em {exported}.', { exported })];
   for (const repo of repos) {
     out.push('', `## ${repo}`);
     if (domains[repo]?.length) out.push('', '### Domínios', '', ...domains[repo].map((d) => `- **${d.name}**${d.description ? `: ${d.description}` : ''}`));
     if (lessons[repo]?.length) out.push('', '### Aprendizados', '', ...lessons[repo].map((l) => `- ${l}`));
     for (const { number, branch, local, title, date, sha, review: v } of reviews.filter((r) => r.repo.toLowerCase() === repo)) {
-      out.push('', `### ${local ? `Local: ${title ?? branch ?? local}` : branch ? `Branch ${branch}` : `PR #${number}${title ? `: ${title}` : ''}`}`, '', `Analisada em ${date}, commit ${sha.slice(0, 7)}. Risco ${LEVEL[v.risk] ?? v.risk}.`, '', v.summary, '', v.rationale);
-      if (v.goals && v.goals.length > 1) out.push('', '**Problemas que resolve**', '', ...v.goals.map((g) => `- ${g.title}: ${g.problem}`));
-      if (v.infra?.items.length) out.push('', '**Infraestrutura**', '', ...v.infra.items.map((i) => `- (${LEVEL[i.severity] ?? i.severity}) ${i.title}. ${i.detail}${i.action ? ` Ação: ${i.action}` : ''}`));
-      if (v.security) out.push('', '**Segurança**', '', v.security.summary);
+      out.push('', `### ${local ? tr('Local: {v0}', { v0: title ?? branch ?? local }) : branch ? tr('Branch {branch}', { branch }) : tr('PR #{number}{v1}', { number, v1: title ? `: ${title}` : '' })}`, '', tr('Analisada em {date}, commit {v1}. Risco {v2}.', { date, v1: sha.slice(0, 7), v2: LEVEL[v.risk] ?? v.risk }), '', v.summary, '', v.rationale);
+      if (v.goals && v.goals.length > 1) out.push('', tr('**Problemas que resolve**'), '', ...v.goals.map((g) => `- ${g.title}: ${g.problem}`));
+      if (v.infra?.items.length) out.push('', '**Infraestrutura**', '', ...v.infra.items.map((i) => `- (${LEVEL[i.severity] ?? i.severity}) ${i.title}. ${i.detail}${i.action ? tr(' Ação: {action}', { action: i.action }) : ''}`));
+      if (v.security) out.push('', tr('**Segurança**'), '', v.security.summary);
       if (v.layout) out.push('', '**Responsividade e fluidez**', '', v.layout.responsive, '', v.layout.fluid);
-      if (v.fragility) out.push('', `**Código preciosista${v.fragility.percent == null ? '' : `: ${v.fragility.percent}%`}**`, '', v.fragility.summary);
+      if (v.fragility) out.push('', tr('**Código preciosista{v0}**', { v0: v.fragility.percent == null ? '' : `: ${v.fragility.percent}%` }), '', v.fragility.summary);
       if (v.chores?.length) out.push('', `**Chore${v.choreShare ? `: ${v.choreShare.percent}%` : ''}**`, '', ...v.chores.map((c) => `- \`${c.file}${c.start ? `:${c.start}` : ''}\` ${c.why}`));
-      if (v.findings.length) out.push('', '**Problemas**', '', ...v.findings.map((f) => `- (${[LEVEL[f.severity] ?? f.severity, KIND[f.kind ?? ''], f.label].filter(Boolean).join(', ')}) \`${f.file}${f.line ? `:${f.line}` : ''}\` ${f.title}. ${f.detail} Sugestão: ${f.suggestion}`));
+      if (v.findings.length) out.push('', '**Problemas**', '', ...v.findings.map((f) => tr('- ({v0}) `{file}{v2}` {title}. {detail} Sugestão: {suggestion}', { v0: [LEVEL[f.severity] ?? f.severity, KIND[f.kind ?? ''], f.label].filter(Boolean).join(', '), file: f.file, v2: f.line ? `:${f.line}` : '', title: f.title, detail: f.detail, suggestion: f.suggestion })));
       if (v.flows.length) out.push('', '**Fluxos alterados**', '', ...v.flows.map((f) => `- ${f.name}: ${f.description}`));
     }
   }

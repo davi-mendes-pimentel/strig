@@ -1,3 +1,4 @@
+import './boot.ts';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -35,6 +36,7 @@ import type { AppState, Loc, TestRun, Pr, Prefs, Prep, PrepCommand, PrItem, Revi
 import type { Plan } from './conflicts.ts';
 import type { Inspector } from './inspect.ts';
 import type { Answer, AskOptions, Clone, Host, Json, Log, Meta, OpenPr, Source, SourceTexts, Task, Work } from './types.ts';
+import { LANGS, lang, tr } from '../shared/i18n.ts';
 
 const ENV: Record<SecretName, string> = { github: 'GITHUB_TOKEN', bitbucketUser: 'BITBUCKET_EMAIL', bitbucket: 'BITBUCKET_API_TOKEN', anthropic: 'ANTHROPIC_API_KEY' };
 const secrets: Partial<Record<SecretName, string>> = {};
@@ -109,7 +111,7 @@ handle('setSettings', async (values) => {
     if (typeof value === 'string') next[name] = value.trim();
   }
   const has = (name: SecretName) => !!(next[name] || process.env[ENV[name]]);
-  if (has('bitbucket') !== has('bitbucketUser')) throw new Error(`Para usar o Bitbucket, informe também ${has('bitbucket') ? 'o e-mail da conta' : 'o token'}. Nada foi salvo.`);
+  if (has('bitbucket') !== has('bitbucketUser')) throw new Error(tr('Para usar o Bitbucket, informe também {v0}. Nada foi salvo.', { v0: has('bitbucket') ? tr('o e-mail da conta') : tr('o token') }));
   Object.assign(secrets, next);
   if (await canPersist()) {
     await writeFile(secretsFile(), await safeStorage.encryptStringAsync(JSON.stringify(secrets)), { mode: 0o600 });
@@ -128,7 +130,7 @@ const markReviewed = (items: PrItem[]) => Promise.all(items.map(async (i) => {
 }));
 handle('home', async () => {
   const { failed, ...home } = await fetchHome();
-  home.notes.unshift(...failed.map((f) => `As listas do ${f.name} não carregaram. ${friendlyError(f.error)}`));
+  home.notes.unshift(...failed.map((f) => tr('As listas do {name} não carregaram. {friendlyError}', { name: f.name, friendlyError: friendlyError(f.error) })));
   for (const group of [home.toReview, home.done, home.mine]) group.items = await markReviewed(group.items);
   return home;
 });
@@ -166,7 +168,7 @@ const clonesFile = () => join(app.getPath('userData'), 'clones.json');
 const readClones = async (): Promise<Record<string, string>> => JSON.parse(await readFile(clonesFile(), 'utf8').catch(() => '{}'));
 
 handle('pickClone', async (repo) => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: `Pasta do clone de ${place(repo).path}`, properties: ['openDirectory'] });
+  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: tr('Pasta do clone de {path}', { path: place(repo).path }), properties: ['openDirectory'] });
   if (canceled) return false;
   const { dir } = await checkClone(filePaths[0], repo);
   await saveClone(repo, dir);
@@ -178,14 +180,14 @@ const saveClone = async (repo: string, dir: string) => writeFile(clonesFile(), J
 // O que há para revisar em cada clone conhecido: alterações, branches com commits próprios e stashes.
 handle('localList', async () => Promise.all(Object.entries(await readClones()).map(async ([repo, dir]) => {
   try {
-    if (!existsSync(dir)) throw new Error(`A pasta ${dir} não existe mais.`);
+    if (!existsSync(dir)) throw new Error(tr('A pasta {dir} não existe mais.', { dir }));
     return { repo, dir, ...(await listLocal(await checkClone(dir, repo))) };
   } catch (e) {
     return { repo, dir, error: friendlyError(e) };
   }
 })));
 handle('addLocal', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: 'Pasta de um repositório', properties: ['openDirectory'] });
+  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: tr('Pasta de um repositório'), properties: ['openDirectory'] });
   if (canceled) return null;
   const { dir, repo } = await identify(filePaths[0]);
   await saveClone(repo, dir);
@@ -197,11 +199,11 @@ function parseTarget(target: string | Target): Target {
   const { repo, number, branch, local } = target;
   place(repo); // recusa nomes inválidos
   if (local) {
-    if (!/^(work|branch|stash:[0-9a-f]{40,64})$/.test(local) || (local === 'branch') !== !!branch) throw new Error('Item local inválido.');
+    if (!/^(work|branch|stash:[0-9a-f]{40,64})$/.test(local) || (local === 'branch') !== !!branch) throw new Error(tr('Item local inválido.'));
     return { repo, branch, local };
   }
   if (branch) return { repo, branch };
-  if (!Number.isInteger(number)) throw new Error('PR inválida.');
+  if (!Number.isInteger(number)) throw new Error(tr('PR inválida.'));
   return { repo, number };
 }
 const fetchMeta = (ref: Target, clone: Clone): Promise<Meta> => {
@@ -221,7 +223,7 @@ handle('load', async (target) => {
   let loaded: OpenPr;
   try {
     if (!clone && !saved) return { needsClone: item.repo };
-    if (!clone) throw new Error('O clone deste repositório não foi encontrado.');
+    if (!clone) throw new Error(tr('O clone deste repositório não foi encontrado.'));
     if (!(await readClones())[item.repo.toLowerCase()]) await saveClone(item.repo, clone.dir);
     const meta = await fetchMeta(ref, clone);
     const files = await diffPr(clone, meta.base.sha, meta.head.sha, gitAuth(ref.repo), meta.head.from);
@@ -230,7 +232,7 @@ handle('load', async (target) => {
   } catch (e) {
     if (!saved) throw e;
     // A análise salva continua legível sem internet, sem clone ou depois que a branch sumiu.
-    return { ...item, id: targetId(ref), title: saved.title ?? item.branch ?? (item.local ? 'Item local' : `PR #${item.number}`), base: '', head: '', sha: saved.sha, additions: 0, deletions: 0, files: [], guides: [], saved: { ...saved, stale: false }, state: {}, unavailable: friendlyError(e) } satisfies Pr;
+    return { ...item, id: targetId(ref), title: saved.title ?? item.branch ?? (item.local ? tr('Item local') : tr('PR #{number}', { number: item.number })), base: '', head: '', sha: saved.sha, additions: 0, deletions: 0, files: [], guides: [], saved: { ...saved, stale: false }, state: {}, unavailable: friendlyError(e) } satisfies Pr;
   }
   if (id === loadId) {
     pr = loaded;
@@ -242,16 +244,16 @@ handle('load', async (target) => {
 
 // A tela diz em qual PR está: se outra tiver sido carregada nesse meio-tempo, nada é enviado à PR errada.
 function current(id: string): OpenPr {
-  if (!pr || pr.id !== id) throw new Error('Esta PR não está mais aberta. Abra-a de novo.');
+  if (!pr || pr.id !== id) throw new Error(tr('Esta PR não está mais aberta. Abra-a de novo.'));
   return pr;
 }
 const currentPr = (id: string) => {
   const target = current(id);
-  if (!target.number) throw new Error(target.local ? 'Isto só existe na sua máquina.' : 'Esta branch ainda não tem PR.');
+  if (!target.number) throw new Error(target.local ? tr('Isto só existe na sua máquina.') : tr('Esta branch ainda não tem PR.'));
   return target;
 };
 const text = (value: unknown) => {
-  if (typeof value !== 'string' || !value.trim()) throw new Error('O comentário está vazio.');
+  if (typeof value !== 'string' || !value.trim()) throw new Error(tr('O comentário está vazio.'));
   return value;
 };
 // Chama o provedor da PR aberta.
@@ -271,7 +273,7 @@ handle('reply', async (id, commentId, body) => void (await onPr(id, (api, pr, au
 handle('resolve', async (id, threadId, resolved) => void (await onPr(id, (api, pr, auth) => api.setResolved(pr, threadId, resolved, auth))));
 handle('saveState', ({ repo, number, branch, local }, state) => store.writeState({ repo, number, branch, local }, state));
 const commitOf = (target: OpenPr, sha: string) => {
-  if (!target.commits.some((c) => c.sha === sha)) throw new Error('Este commit não é da PR.');
+  if (!target.commits.some((c) => c.sha === sha)) throw new Error(tr('Este commit não é da PR.'));
   return sha;
 };
 handle('file', async (id, path, commit) => {
@@ -325,7 +327,7 @@ handle('merge', async (id, options) => ({ queued: !!(await onPr(id, (api, pr, au
 handle('exportKnowledge', async (markdown) => {
   const day = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog(win!, {
-    title: 'Exportar conhecimento',
+    title: tr('Exportar conhecimento'),
     defaultPath: join(app.getPath('home'), `strig-${day}.${markdown ? 'md' : 'json'}`),
     filters: [markdown ? { name: 'Markdown', extensions: ['md'] } : { name: 'JSON', extensions: ['json'] }],
   });
@@ -335,13 +337,13 @@ handle('exportKnowledge', async (markdown) => {
   return { path: filePath, repos: Object.keys(bundle.domains).length, reviews: bundle.reviews.length };
 });
 handle('importKnowledge', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: 'Importar conhecimento', properties: ['openFile'], filters: [{ name: 'Exportação do Strig', extensions: ['json'] }] });
+  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: tr('Importar conhecimento'), properties: ['openFile'], filters: [{ name: tr('Exportação do Strig'), extensions: ['json'] }] });
   if (canceled) return null;
   let bundle: unknown;
   try {
     bundle = JSON.parse(await readFile(filePaths[0], 'utf8'));
   } catch {
-    throw new Error('O arquivo não é um JSON válido.');
+    throw new Error(tr('O arquivo não é um JSON válido.'));
   }
   return store.importAll(bundle);
 });
@@ -375,8 +377,8 @@ async function prepare(target: OpenPr, full: boolean, onlyNew: boolean): Promise
   let scope: OpenPr = target, update: Work['update'];
   if (onlyNew) {
     const saved = await store.loadReview(target);
-    if (!saved) throw new Error('Esta PR ainda não tem análise para atualizar.');
-    if (saved.sha === target.sha) throw new Error('Não há commits novos desde a última análise.');
+    if (!saved) throw new Error(tr('Esta PR ainda não tem análise para atualizar.'));
+    if (saved.sha === target.sha) throw new Error(tr('Não há commits novos desde a última análise.'));
     scope = await changesOf(target, saved.sha);
     const old = saved.review.findings.map((f) => f.file);
     old.push(...(saved.review.goals ?? []).flatMap((g) => g.parts.map((p) => p.file)), ...(saved.review.chores ?? []).map((c) => c.file));
@@ -392,7 +394,7 @@ async function prepare(target: OpenPr, full: boolean, onlyNew: boolean): Promise
 
 handle('estimate', async (model, full, onlyNew) => {
   const target = pr;
-  if (!target) throw new Error('Carregue uma PR primeiro.');
+  if (!target) throw new Error(tr('Carregue uma PR primeiro.'));
   const { work, sources } = await prepare(target, full, onlyNew);
   if (onlyNew && !work.files.length) return { tokens: 0, cost: null, fits: true, missing: 0 };
   const missing = Object.values(sources).filter((s) => s === null).length;
@@ -413,16 +415,16 @@ async function keep({ id, repo, number, branch, local, sha, title, update, all }
     await store.learnDomains(repo, review.domains);
     return result;
   } catch (e) {
-    return { ...result, warning: `A análise terminou, mas não foi salva por completo: ${(e as Error).message}` };
+    return { ...result, warning: tr('A análise terminou, mas não foi salva por completo: {message}', { message: (e as Error).message }) };
   }
 }
 
 async function askClaude(task: Task, model: string, options: AskOptions): Promise<Answer> {
   const { claude, useApi } = await provider();
   if (useApi) return analyze(task, model, secret('anthropic'), options);
-  if (!claude) throw new Error('Claude Code não encontrado. Instale-o ou informe uma chave da API em Configurações.');
-  if (!claude.loggedIn) throw new Error(`O Claude Code não está conectado à sua conta. Rode no terminal: ${claude.bin} auth login`);
-  if (options.signal.aborted) throw new Error('Análise cancelada.');
+  if (!claude) throw new Error(tr('Claude Code não encontrado. Instale-o ou informe uma chave da API em Configurações.'));
+  if (!claude.loggedIn) throw new Error(tr('O Claude Code não está conectado à sua conta. Rode no terminal: {bin} auth login', { bin: claude.bin }));
+  if (options.signal.aborted) throw new Error(tr('Análise cancelada.'));
   return analyzeWithClaudeCode(claude.bin, task, model, options);
 }
 
@@ -442,8 +444,8 @@ async function compactLessons(repo: string) {
 
 handle('analyze', async (model, full, onlyNew, explore) => {
   const target = pr;
-  if (!target) throw new Error('Carregue uma PR primeiro.');
-  if (running) throw new Error('Já há uma análise em andamento.');
+  if (!target) throw new Error(tr('Carregue uma PR primeiro.'));
+  if (running) throw new Error(tr('Já há uma análise em andamento.'));
   running = new AbortController();
   const explorer = inspectorOf(target.id).api;
   let copy: Awaited<ReturnType<Inspector['borrow']>> | undefined;
@@ -451,11 +453,11 @@ handle('analyze', async (model, full, onlyNew, explore) => {
     const { signal } = running;
     const { work, sources } = await prepare(target, full, onlyNew);
     if (work.update && !work.files.length) return await keep(work, { review: unchanged(work.update), usage: work.update.usage });
-    if (signal.aborted) throw new Error('Análise cancelada.');
+    if (signal.aborted) throw new Error(tr('Análise cancelada.'));
     const options: AskOptions = { signal, onProgress: (chars, step) => tell('progress', chars, step) };
     // a consulta ao repositório usa as ferramentas do Claude Code; pela chave da API, vai só o texto
     if (explore && !(await provider()).useApi) copy = await explorer.borrow();
-    if (signal.aborted) throw new Error('Análise cancelada.');
+    if (signal.aborted) throw new Error(tr('Análise cancelada.'));
     const result = await keep(work, await askClaude(taskFor(work, sources, copy?.root), model, options));
     compactLessons(target.repo).catch((e) => console.error('Aprendizados não compactados:', e.message));
     return result;
@@ -483,7 +485,7 @@ async function conflictsOf(target: OpenPr): Promise<Plan> {
 }
 const planOf = (id: string) => {
   const found = plans.get(current(id));
-  if (!found?.plan.total && !found?.plan.files?.length) throw new Error('Não há conflitos carregados. Recarregue.');
+  if (!found?.plan.total && !found?.plan.files?.length) throw new Error(tr('Não há conflitos carregados. Recarregue.'));
   return found;
 };
 // Para a tela: os trechos e as versões, sem os objetos do git
@@ -499,7 +501,7 @@ handle('conflicts', async (id) => {
 handle('resolveConflicts', async (id, model, explore) => {
   const target = current(id);
   const { plan } = planOf(id);
-  if (running) throw new Error('Já há uma análise em andamento.');
+  if (running) throw new Error(tr('Já há uma análise em andamento.'));
   const mine = (running = new AbortController());
   let tmp: string | undefined;
   try {
@@ -526,7 +528,7 @@ handle('applyConflicts', async (id, picks, answer, edited) => {
   const text = report(plan, answer, picks, edited);
   if (plan.kind === 'work') {
     const now = await findUnmerged(target.dir);
-    if (JSON.stringify([...now.files.map((f) => [f.path, f.stages])]) !== JSON.stringify(plan.files.map((f) => [f.path, f.stages]))) throw new Error('Os conflitos da pasta mudaram desde que você os abriu. Recarregue antes de aplicar.');
+    if (JSON.stringify([...now.files.map((f) => [f.path, f.stages])]) !== JSON.stringify(plan.files.map((f) => [f.path, f.stages]))) throw new Error(tr('Os conflitos da pasta mudaram desde que você os abriu. Recarregue antes de aplicar.'));
     const backup = join(app.getPath('userData'), 'backup', new Date().toISOString().replace(/[:.]/g, '-'));
     const { saved } = await writeResolution(plan, files, backup);
     return { kind: 'work', state: plan.state, report: text, backup: saved.length ? backup : null, files: files.map((f) => f.path) };
@@ -534,7 +536,7 @@ handle('applyConflicts', async (id, picks, answer, edited) => {
   const tmp = await mkdtemp(join(tmpdir(), 'strig-index-'));
   try {
     const name = `strig/${target.number ? `pr-${target.number}` : target.head.replace(/[^\w./-]+/g, '-')}-conflitos`;
-    const made = await commitResolution(target.dir, plan, files, { tmp, name, message: `Merge ${target.base} em ${target.head}\n\nConflitos resolvidos com o Strig.\n\n${text}\n` });
+    const made = await commitResolution(target.dir, plan, files, { tmp, name, message: tr('Merge {base} em {head}\n\nConflitos resolvidos com o Strig.\n\n{text}\n', { base: target.base, head: target.head, text }) });
     found.made = made;
     return { kind: 'merge', ...made, report: text, canPush: !target.local && !!target.headRepo, to: target.headRepo };
   } finally {
@@ -545,7 +547,7 @@ handle('applyConflicts', async (id, picks, answer, edited) => {
 handle('pushConflicts', async (id) => {
   const target = current(id);
   const { made } = planOf(id);
-  if (!made || target.local || !target.headRepo) throw new Error('Não há resolução para enviar.');
+  if (!made || target.local || !target.headRepo) throw new Error(tr('Não há resolução para enviar.'));
   await pushCommit(target, target.from ?? target.remote, made.sha, target.head, gitAuth(target.repo));
 });
 
@@ -577,7 +579,7 @@ handle('startApp', async (id, cwd, options) => {
   const target = current(id);
   const command = text(options?.command);
   const found = (await findApps(target)).find((a) => a.cwd === cwd);
-  if (!found) throw new Error('Este app não existe nesta versão.');
+  if (!found) throw new Error(tr('Este app não existe nesta versão.'));
   await stopPreview();
   const state: AppState = { id, sha: target.sha, phase: 'copying', url: null, log: '' };
   let timer: NodeJS.Timeout | undefined;
@@ -603,19 +605,19 @@ let preps: Promise<Record<string, Prep>> | undefined;
 const loadPreps = () => (preps ??= store.readPreps().then((all) => {
   // o app fechou no meio
   for (const p of Object.values(all)) {
-    if (p.phase === 'thinking' || p.phase === 'running') Object.assign(p, { phase: 'stopped', error: 'O Strig foi fechado durante a preparação.' });
+    if (p.phase === 'thinking' || p.phase === 'running') Object.assign(p, { phase: 'stopped', error: tr('O Strig foi fechado durante a preparação.') });
     for (const c of p.rounds.flatMap((r) => r.commands)) if (c.state === 'running') Object.assign(c, { state: 'failed', output: '[interrompido]' });
   }
   return all;
 }).catch((e) => {
   preps = undefined;
-  throw new Error(`Não foi possível ler os cenários salvos: ${e.message}`);
+  throw new Error(tr('Não foi possível ler os cenários salvos: {message}', { message: e.message }));
 }));
 const prepPrefix = ({ repo, number, branch, local }: Target) => `${JSON.stringify([repo.toLowerCase(), number ?? null, branch ?? null, local ?? null])}|`;
 let preparing: AbortController | undefined; // um por vez: dois cenários na mesma base se atrapalhariam
 async function prepOf(id: string, key: string) {
   const target = current(id), prep = (await loadPreps())[key];
-  if (!prep || !key.startsWith(prepPrefix(target))) throw new Error('Este cenário não existe mais.');
+  if (!prep || !key.startsWith(prepPrefix(target))) throw new Error(tr('Este cenário não existe mais.'));
   return { target, prep };
 }
 const savePrep = async (id: string, prep: Prep) => {
@@ -624,14 +626,14 @@ const savePrep = async (id: string, prep: Prep) => {
 };
 // Segue em segundo plano; a tela acompanha pelos avisos.
 function prepJob(id: string, prep: Prep, work: (signal: AbortSignal) => Promise<void>) {
-  if (preparing) throw new Error('Já há um ambiente sendo preparado.');
+  if (preparing) throw new Error(tr('Já há um ambiente sendo preparado.'));
   const mine = (preparing = new AbortController());
   delete prep.error;
   track((async () => {
     try {
       await work(mine.signal);
     } catch (e) {
-      Object.assign(prep, { phase: 'stopped', error: mine.signal.aborted ? 'Você interrompeu a preparação.' : friendlyError(e) });
+      Object.assign(prep, { phase: 'stopped', error: mine.signal.aborted ? tr('Você interrompeu a preparação.') : friendlyError(e) });
     } finally {
       preparing = undefined;
     }
@@ -639,8 +641,8 @@ function prepJob(id: string, prep: Prep, work: (signal: AbortSignal) => Promise<
   })());
 }
 async function prepThink(target: OpenPr, prep: Prep, signal: AbortSignal, reply?: string) {
-  if (prep.rounds.length >= MAX_ROUNDS) throw new Error(`Foram ${MAX_ROUNDS} rodadas sem concluir. Prepare de novo ou diga ao Claude, do zero, que dados usar.`);
-  if ((await provider()).useApi) throw new Error('Preparar o ambiente precisa do Claude Code conectado à sua conta, para ler o repositório.');
+  if (prep.rounds.length >= MAX_ROUNDS) throw new Error(tr('Foram {MAX_ROUNDS} rodadas sem concluir. Prepare de novo ou diga ao Claude, do zero, que dados usar.', { MAX_ROUNDS }));
+  if ((await provider()).useApi) throw new Error(tr('Preparar o ambiente precisa do Claude Code conectado à sua conta, para ler o repositório.'));
   prep.phase = 'thinking';
   await savePrep(target.id, prep);
   const around = await surroundings(target.dir);
@@ -648,7 +650,7 @@ async function prepThink(target: OpenPr, prep: Prep, signal: AbortSignal, reply?
   const copy = await inspectorOf(target.id).api.borrow();
   try {
     const [head, branch] = await Promise.all([git(target.dir, ['rev-parse', 'HEAD']), git(target.dir, ['rev-parse', '--abbrev-ref', 'HEAD'])]);
-    const clone = head.trim() === target.sha ? 'na mesma versão da PR' : `em ${branch.trim()} (${head.slice(0, 7)}), versão diferente da PR: migrações e código novos podem não estar nele`;
+    const clone = head.trim() === target.sha ? tr('na mesma versão da PR') : tr('em {v0} ({v1}), versão diferente da PR: migrações e código novos podem não estar nele', { v0: branch.trim(), v1: head.slice(0, 7) });
     if (signal.aborted) throw new Error('Cancelado.');
     const { review } = await askClaude(prepTask(target, prep, around, clone, copy.root, reply), prep.model, { signal, onProgress: (_, step) => void (step && !signal.aborted && tell('panelProgress', step)) });
     const round = toRound(review, reply);
@@ -688,8 +690,8 @@ handle('prepStart', async (id, raw, model) => {
 handle('prepRun', async (id, key, round) => {
   const { target, prep } = await prepOf(id, key);
   const last = prep.rounds[round];
-  if (prep.phase !== 'waiting' || round !== prep.rounds.length - 1) throw new Error('Esta rodada já passou.');
-  if (last.commands.some((c) => c.refused)) throw new Error('Há um comando que o Strig não roda. Peça outro caminho ao Claude.');
+  if (prep.phase !== 'waiting' || round !== prep.rounds.length - 1) throw new Error(tr('Esta rodada já passou.'));
+  if (last.commands.some((c) => c.refused)) throw new Error(tr('Há um comando que o Strig não roda. Peça outro caminho ao Claude.'));
   prepJob(id, prep, async (signal) => {
     await prepExecute(target, prep, last.commands, signal);
     await prepThink(target, prep, signal);
@@ -714,7 +716,7 @@ handle('prepUndo', async (id, key) => {
       else failed.push(`${c.title}: ${output}`);
       await savePrep(id, prep);
     }
-    if (failed.length) throw new Error(`Nem tudo foi desfeito. ${failed.join(' ')}`);
+    if (failed.length) throw new Error(tr('Nem tudo foi desfeito. {v0}', { v0: failed.join(' ') }));
     prep.phase = 'undone';
   });
 });
@@ -725,7 +727,7 @@ let fixing: AbortController | undefined;
 const fixes = new Map<string, { id: string; sha: string; tree: string }>();
 handle('fixFinding', async (id, raw, model, explore) => {
   const target = current(id);
-  if (fixing) throw new Error('Já há uma correção sendo preparada.');
+  if (fixing) throw new Error(tr('Já há uma correção sendo preparada.'));
   const text = (v: unknown) => String(v ?? '').slice(0, 20_000), line = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
   const f = { ...raw, file: text(raw?.file), title: text(raw?.title), detail: text(raw?.detail), suggestion: text(raw?.suggestion), line: line(raw?.line), end: line(raw?.end) };
   const mine = (fixing = new AbortController());
@@ -748,10 +750,10 @@ handle('cancelFix', () => void fixing?.abort());
 // Cria o commit sobre a versão da PR que o Claude leu e o envia sem forçar: se a branch andou, o servidor recusa.
 handle('pushFix', async (id, key, message) => {
   const target = current(id), fix = fixes.get(String(key));
-  if (!fix || fix.id !== id) throw new Error('Esta correção não está mais disponível. Peça de novo.');
-  if (target.local || !target.headRepo) throw new Error('Código local não tem PR para atualizar. Copie o patch.');
-  if (fix.sha !== target.sha) throw new Error('A PR mudou desde que a correção foi feita. Recarregue e peça de novo.');
-  if (typeof message !== 'string' || !message.trim()) throw new Error('Escreva a mensagem do commit.');
+  if (!fix || fix.id !== id) throw new Error(tr('Esta correção não está mais disponível. Peça de novo.'));
+  if (target.local || !target.headRepo) throw new Error(tr('Código local não tem PR para atualizar. Copie o patch.'));
+  if (fix.sha !== target.sha) throw new Error(tr('A PR mudou desde que a correção foi feita. Recarregue e peça de novo.'));
+  if (typeof message !== 'string' || !message.trim()) throw new Error(tr('Escreva a mensagem do commit.'));
   const sha = await commitFix(target.dir, fix.sha, fix.tree, message.slice(0, 5000));
   await pushCommit(target, target.from ?? target.remote, sha, target.head, gitAuth(target.repo));
   fixes.delete(String(key));
@@ -764,9 +766,9 @@ handle('testProjects', (id) => findTests(current(id)));
 handle('testRun', () => testing?.state ?? null);
 handle('runTests', async (id, cwd, scope, command, env) => {
   const target = current(id);
-  if (testing && testing.state.phase !== 'done' && testing.state.phase !== 'stopped') throw new Error('Já há testes rodando. Interrompa antes de rodar outros.');
+  if (testing && testing.state.phase !== 'done' && testing.state.phase !== 'stopped') throw new Error(tr('Já há testes rodando. Interrompa antes de rodar outros.'));
   const known = (await findTests(target)).find((p) => p.cwd === cwd);
-  if (!known || typeof command !== 'string' || !command.trim()) throw new Error('Projeto ou comando inválido.');
+  if (!known || typeof command !== 'string' || !command.trim()) throw new Error(tr('Projeto ou comando inválido.'));
   const mine = runTests(target, { id, sha: target.sha, cwd, scope: scope === 'pr' ? 'pr' : 'all', command }, env === true, (state) => {
     if (testing === job) job.state = state;
     tell('testsChanged', state);
@@ -787,7 +789,7 @@ let finding: AbortController | undefined;
 handle('scenarios', (id) => store.readScenarios(current(id)));
 handle('findScenarios', async (id, model, explore) => {
   const target = current(id);
-  if (finding) throw new Error('Os cenários já estão sendo levantados.');
+  if (finding) throw new Error(tr('Os cenários já estão sendo levantados.'));
   const mine = (finding = new AbortController());
   const copy = explore && !(await provider()).useApi ? await inspectorOf(id).api.borrow() : undefined;
   try {
@@ -807,9 +809,9 @@ handle('cancelScenarios', () => void finding?.abort());
 handle('prepOpen', async (id, key, { base, width }) => {
   const { target, prep } = await prepOf(id, key);
   const last = prep.rounds.at(-1);
-  if (prep.phase !== 'ready' || !last) throw new Error('O cenário ainda não está pronto.');
+  if (prep.phase !== 'ready' || !last) throw new Error(tr('O cenário ainda não está pronto.'));
   // o usuário e os dados só existem nesta máquina, e a senha não deve ir a outro site
-  if (!isLocalPage(base)) throw new Error('O cenário vale para a base desta máquina. Informe em "Onde abrir" um endereço local, como http://localhost:3000.');
+  if (!isLocalPage(base)) throw new Error(tr('O cenário vale para a base desta máquina. Informe em "Onde abrir" um endereço local, como http://localhost:3000.'));
   return openScenario({ repo: target.repo, base, route: last.route, clicks: last.clicks, width: Number(width) || 0, login: last.login });
 });
 
@@ -830,7 +832,7 @@ function inspectorOf(id: string) {
 }
 // Os argumentos vêm da tela; caminhos de fora da PR são conferidos pelo próprio inspetor.
 const cleanLoc = ({ path, external, side, line, column, word, start, end, code }: Loc): Loc => {
-  if (word !== undefined && !/^[\p{L}\p{N}_$]{1,200}$/u.test(word)) throw new Error('Símbolo inválido.');
+  if (word !== undefined && !/^[\p{L}\p{N}_$]{1,200}$/u.test(word)) throw new Error(tr('Símbolo inválido.'));
   return { path, external, side, line: Number(line), column: Number(column) || 0, word, start, end, code };
 };
 handle('inspect', (id, loc) => inspectorOf(id).api.inspect(cleanLoc(loc)));
@@ -850,9 +852,9 @@ async function askFromPanel(id: string, key: string, model: string, build: (targ
   try {
     if (explore && !(await provider()).useApi) copy = await api.borrow();
     const task = await build(target, api, copy?.root);
-    if (mine.signal.aborted) throw new Error('Pedido cancelado.');
+    if (mine.signal.aborted) throw new Error(tr('Pedido cancelado.'));
     const answer = await askClaude(task, model, { signal: mine.signal, onProgress: (_, step) => void (step && !mine.signal.aborted && tell('panelProgress', step)) }).catch((e) => {
-      throw mine.signal.aborted ? new Error('Pedido cancelado.') : e;
+      throw mine.signal.aborted ? new Error(tr('Pedido cancelado.')) : e;
     });
     explained.set(key, answer);
     return answer;
@@ -872,9 +874,9 @@ handle('topic', async (id, loc, model) => {
 handle('leaks', async (id, loc, topic) => leakedNames(String(topic), `${loc.code ?? ''}\n${await inspectorOf(id).api.read(cleanLoc(loc)) ?? ''}`));
 // Recebe só o tema aprovado na tela. Nada do código entra neste pedido.
 handle('research', async (id, topic, model) => {
-  if (typeof topic !== 'string' || !topic.trim()) throw new Error('Escreva o que pesquisar.');
-  if (topic.length > 1000) throw new Error('O tema está longo demais. Resuma em uma ou duas frases.');
-  if ((await provider()).useApi) throw new Error('A pesquisa na web precisa do Claude Code conectado à sua conta.');
+  if (typeof topic !== 'string' || !topic.trim()) throw new Error(tr('Escreva o que pesquisar.'));
+  if (topic.length > 1000) throw new Error(tr('O tema está longo demais. Resuma em uma ou duas frases.'));
+  if ((await provider()).useApi) throw new Error(tr('A pesquisa na web precisa do Claude Code conectado à sua conta.'));
   const { review, usage, searches, links } = await askFromPanel(id, JSON.stringify(['research', topic, model]), model, () => searchTask(topic.trim()));
   return { ...review, usage, searches: searches ?? [], sources: review.sources.filter((x: Json) => links?.has(x.url)) };
 });
@@ -887,14 +889,14 @@ handle('chat', async (id, turns, model, explore) => {
 });
 handle('chatComment', async (id, turns, model) => {
   const clean = cleanTurns(turns);
-  if (!clean.some((t) => t.answer)) throw new Error('Converse com o Claude antes de gerar o comentário.');
+  if (!clean.some((t) => t.answer)) throw new Error(tr('Converse com o Claude antes de gerar o comentário.'));
   const { review, usage } = await askFromPanel(id, JSON.stringify(['comment', clean, model]), model, (target) => commentTask(target, clean));
   return { ...review, usage };
 });
 handle('history', async (id, loc) => {
   const target = current(id);
   const { path, side, start = 0, end = 0 } = cleanLoc({ ...loc, start: loc.start ?? loc.line, end: loc.end ?? loc.line });
-  if (typeof path !== 'string' || !(start > 0) || !(end >= start)) throw new Error('Trecho inválido.');
+  if (typeof path !== 'string' || !(start > 0) || !(end >= start)) throw new Error(tr('Trecho inválido.'));
   const file = target.files.find((f) => f.path === path);
   const old = side === 'LEFT';
   const commits = await blame(target.dir, old ? target.mergeBase : target.sha, old ? (file?.previous ?? path) : path, Number(start), Number(end));
@@ -912,10 +914,17 @@ const loadPrefs = async () => {
 handle('getPrefs', () => prefs);
 handle('setPrefs', async (values) => {
   if (values.theme !== undefined) {
-    if (!THEMES.includes(values.theme)) throw new Error('Tema inválido.');
+    if (!THEMES.includes(values.theme)) throw new Error(tr('Tema inválido.'));
     nativeTheme.themeSource = prefs.theme = values.theme;
   }
+  const relaunch = values.lang !== undefined && values.lang !== lang();
+  if (values.lang !== undefined) {
+    if (!LANGS.includes(values.lang)) throw new Error(tr('Idioma inválido.'));
+    prefs.lang = values.lang;
+  }
   await writeFile(prefsFile(), JSON.stringify(prefs, null, 2));
+  // os textos já montados ficam no idioma antigo: reinicia. O fechamento da janela ainda pergunta pelo que não foi salvo.
+  if (relaunch) setImmediate(() => { app.relaunch(); app.quit(); });
   return prefs;
 });
 
@@ -930,13 +939,13 @@ const loadSources = async () => {
 const pretty = (list: unknown) => JSON.stringify(list, null, 2).replace(/\[\s+([^[\]{}]*?)\s+\]/g, (_, items) => `[${items.replace(/,\n\s+/g, ', ')}]`);
 const sourceInfo = async () => ({ ...(await serverStatus(sources, serversDir())), text: pretty(sources), defaults: pretty(mergeSources()) });
 const sourceNamed = (name: string): Source => sources.find((s) => s.name === name) ?? (() => {
-  throw new Error('Esta fonte não está mais na lista.');
+  throw new Error(tr('Esta fonte não está mais na lista.'));
 })();
 const parseSources = (value: string): unknown => {
   try {
     return JSON.parse(value);
   } catch (e) {
-    throw new Error(`O texto não é um JSON válido: ${(e as Error).message}`);
+    throw new Error(tr('O texto não é um JSON válido: {message}', { message: (e as Error).message }));
   }
 };
 handle('getSources', sourceInfo);
@@ -949,7 +958,7 @@ handle('saveSources', async (value) => {
 });
 // Só devolve a lista combinada: ela vai para o editor, e nada vale antes de a pessoa revisar e salvar.
 handle('importSources', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: 'Importar fontes de servidores', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: tr('Importar fontes de servidores'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (canceled) return null;
   const found = checkSources(parseSources(await readFile(filePaths[0], 'utf8')));
   const names = new Set(found.map((s) => s.name));

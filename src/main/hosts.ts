@@ -6,6 +6,7 @@ import * as github from './github.ts';
 import { place, PLACES } from '../shared/repo.ts';
 import type { PlaceId, SecretName } from '../shared/types.ts';
 import type { Auth, Basic, GitAuth, Host } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const HOSTS: Record<PlaceId, Host> = { github, bitbucket } as unknown as Record<PlaceId, Host>; // cada um confere a própria credencial
 
@@ -36,7 +37,7 @@ export function createHosts(secret: (name: SecretName) => string | undefined) {
     // As listas de todos os provedores. A falha de um não esconde os outros.
     async fetchHome() {
       const ids = connected();
-      if (!ids.length) throw new Error('Informe o token do GitHub ou do Bitbucket em Configurações.');
+      if (!ids.length) throw new Error(tr('Informe o token do GitHub ou do Bitbucket em Configurações.'));
       const found = await Promise.allSettled(ids.map((id) => HOSTS[id].fetchHome(auths[id]())));
       const ok = found.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
       if (!ok.length) throw (found[0] as PromiseRejectedResult).reason;

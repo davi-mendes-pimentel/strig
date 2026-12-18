@@ -8,6 +8,7 @@ import { belongs, buildDiff, type Diff, type DiffFile, type DiffView, groupsOf, 
 import { errorText, same, target } from './format';
 import { connectedTo, exploreNow, hostName, markAnalyzed, modelNow, prKey, qc, refreshKnowledge, repoName, settingsNow } from './queries';
 import { report, toast } from './toast';
+import { tr } from '../../../shared/i18n.ts';
 
 export const TABS = ['analysis', 'files', 'tests', 'impact', 'security', 'infra', 'layout', 'screens', 'scenarios', 'talk', 'conflicts'] as const; // Responsividade, Telas e Conflitos só aparecem quando há o que mostrar
 export type Tab = (typeof TABS)[number];
@@ -108,7 +109,7 @@ export function updateWork(fn: (w: PrState) => PrState, pr = get().pr!) {
   const work = fn(open ? now.work : (works.get(pr) ?? EMPTY_WORK));
   works.set(open ?? pr, work);
   if (open) set({ work });
-  return api.saveState(target(pr), work).catch((e) => toast(`O rascunho não foi salvo: ${errorText(e)}`, true));
+  return api.saveState(target(pr), work).catch((e) => toast(tr('O rascunho não foi salvo: {errorText}', { errorText: errorText(e) }), true));
 }
 
 // ---------- Abrir PR ou branch ----------
@@ -117,7 +118,7 @@ const unsaved = (path: string) => {
   return !!texts[path]?.trim() && texts[path] !== composers[path]?.editing?.body;
 };
 export const hasUnsaved = () => Object.keys(get().composers).some(unsaved);
-const leave = () => !get().pr || !hasUnsaved() || confirm('Há um comentário que você não terminou de escrever. Sair mesmo assim?');
+const leave = () => !get().pr || !hasUnsaved() || confirm(tr('Há um comentário que você não terminou de escrever. Sair mesmo assim?'));
 let scrolls: Partial<Record<Tab, number>> = {};
 
 function show(view: State['view'], more: Partial<State> = {}) {
@@ -216,7 +217,7 @@ export const rangeValue = (range: Range | null) => (range?.commit ? `commit:${ra
 export async function setRange(value: string) {
   const pr = get().pr!;
   if (rangeValue(get().range) === value) return true;
-  if (hasUnsaved() && !confirm('Descartar o comentário que você está escrevendo?')) return false;
+  if (hasUnsaved() && !confirm(tr('Descartar o comentário que você está escrevendo?'))) return false;
   set({ rangeBusy: true });
   try {
     const commit = /^commit:(.+)/.exec(value)?.[1];
@@ -243,7 +244,7 @@ export async function reveal(file: DiffFile, i: number) {
   try {
     if (!get().sources[file.path]) {
       const text = await api.file(pr!.id, file.path, range?.commit);
-      if (text == null) throw new Error('O conteúdo deste arquivo não está disponível.');
+      if (text == null) throw new Error(tr('O conteúdo deste arquivo não está disponível.'));
       if (pr !== get().pr || range !== get().range) return;
       set((s) => ({ sources: { ...s.sources, [file.path]: text.replace(/\n$/, '').split('\n') } }));
     }
@@ -268,7 +269,7 @@ export function setSeen({ key, ...lines }: Picked, on: boolean) {
   getSelection()?.removeAllRanges();
   if (!file) return;
   const seen = withSeen(diff, file.path, lines, on, work.seen);
-  if (on && seen.length === (work.seen?.length ?? 0)) return toast('Estas linhas já foram vistas ou não fazem parte do diff.', true);
+  if (on && seen.length === (work.seen?.length ?? 0)) return toast(tr('Estas linhas já foram vistas ou não fazem parte do diff.'), true);
   const { done, total } = seenCount(file, seenLines(diff, file.path, seen)), all = on && total > 0 && done === total;
   updateWork((w) => ({ ...w, seen, ...((all || (!on && isViewed(file, w.viewed))) && { viewed: withViewed(diff, file, all, w.viewed) }) }));
   patchUi(key, { open: !all });
@@ -324,7 +325,7 @@ export async function showGoal(index: number) {
   if (get().range?.commit && !(await setRange(''))) return;
   setOrder('goal');
   const files = diffOf(get()).files.filter((f) => f.goal === index);
-  if (!files.length) return toast('Nenhum bloco do diff foi ligado a este problema.');
+  if (!files.length) return toast(tr('Nenhum bloco do diff foi ligado a este problema.'));
   // começa pelo código; os testes do mesmo problema ficam na aba deles
   showTab(files.some((f) => !f.test) ? 'files' : 'tests');
   document.querySelector(`#diffs > [data-goal="${index}"]`)?.scrollIntoView({ block: 'start' });
@@ -348,7 +349,7 @@ export function toggleViewed() {
 // ---------- Comentários de linha ----------
 export const setText = (path: string, text: string) => set((s) => ({ texts: { ...s.texts, [path]: text } }));
 export function openComposer(file: DiffFile, composer: Composer, text: string) {
-  if (unsaved(file.path) && !confirm('Descartar o comentário que você está escrevendo neste arquivo?')) return;
+  if (unsaved(file.path) && !confirm(tr('Descartar o comentário que você está escrevendo neste arquivo?'))) return;
   set((s) => ({ composers: { ...s.composers, [file.path]: composer }, texts: { ...s.texts, [file.path]: text } }));
   patchUi(file.key, { open: true });
 }
@@ -369,7 +370,7 @@ export const removeDraft = (draft: Draft) => updateWork((w) => ({ ...w, drafts: 
 // Só PR aberta no servidor, ou código desta máquina, aceita comentário.
 export function startComment(file: DiffFile, side: Side, a: number, b: number) {
   const { pr } = get();
-  if (!pr!.number && !pr!.local) return toast(`Esta branch ainda não tem PR. Abra a PR no ${hostName(pr!.repo)} para comentar.`, true);
+  if (!pr!.number && !pr!.local) return toast(tr('Esta branch ainda não tem PR. Abra a PR no {hostName} para comentar.', { hostName: hostName(pr!.repo) }), true);
   const [start, end] = [Math.min(a, b), Math.max(a, b)];
   // linhas seguidas aqui podem estar em blocos separados no diff da PR, e o servidor recusa a seleção
   openComposer(file, { side, start: linesAt(diffOf(get()).prHunks[file.path] ?? [], side, start, end) ? start : end, line: end }, '');
@@ -383,8 +384,8 @@ export function reviewHidden(pr: Pr, work: PrState) {
 // Código local não tem para onde enviar: as anotações saem como texto, para colar onde for útil.
 async function copyNotes() {
   const { drafts, body } = get().work;
-  await navigator.clipboard.writeText([body.trim(), ...drafts.map((d) => `${d.path}:${d.start && d.start < d.line ? `${d.start}-` : ''}${d.line}${d.side === 'LEFT' ? ' (versão anterior)' : ''}\n${d.body}`)].filter(Boolean).join('\n\n'));
-  toast('Anotações copiadas, com arquivo e linha.');
+  await navigator.clipboard.writeText([body.trim(), ...drafts.map((d) => `${d.path}:${d.start && d.start < d.line ? `${d.start}-` : ''}${d.line}${d.side === 'LEFT' ? tr(' (versão anterior)') : ''}\n${d.body}`)].filter(Boolean).join('\n\n'));
+  toast(tr('Anotações copiadas, com arquivo e linha.'));
 }
 export function openReview() {
   const { pr, work } = get();
@@ -407,10 +408,10 @@ export async function analyze(onlyNew = !!get().saved?.stale) {
     markAnalyzed(pr, result.date, stale);
     qc.invalidateQueries({ queryKey: ['saved'] });
     refreshKnowledge();
-    if (!open) return toast(`A análise de ${result.id} terminou e está em Análises salvas.`);
+    if (!open) return toast(tr('A análise de {id} terminou e está em Análises salvas.', { id: result.id }));
     // com os arquivos agrupados por problema, a análise nova refaz as partes
     set({ saved: { ...result, stale }, ...(now.order === 'goal' && CLEAN) });
-    if (now.tab !== 'analysis') toast('Análise concluída. Os problemas já aparecem no diff.');
+    if (now.tab !== 'analysis') toast(tr('Análise concluída. Os problemas já aparecem no diff.'));
   } catch (e) {
     toast(errorText(e), errorText(e) !== 'Análise cancelada.'); // a análise anterior, se havia, continua na tela
   } finally {
@@ -425,8 +426,8 @@ export function dismiss(finding: Finding, key: string, reason: string) {
   const pr = get().pr!;
   updateWork((w) => ({ ...w, dismissed: [...w.dismissed, key] }));
   if (!reason) return;
-  api.addLesson(pr.repo, `"${finding.title}" não é problema: ${reason}`).then(() => {
-    toast('Problema dispensado. O Claude vai considerar o motivo nas próximas análises deste repositório.');
+  api.addLesson(pr.repo, tr('"{title}" não é problema: {reason}', { title: finding.title, reason })).then(() => {
+    toast(tr('Problema dispensado. O Claude vai considerar o motivo nas próximas análises deste repositório.'));
     refreshKnowledge();
   }, report);
 }
@@ -470,7 +471,7 @@ export async function goToTodo({ id, target: item, code }: Todo) {
   if (item && !same(item, get().pr)) await openItem(item);
   const { pr } = get();
   if (!code || !pr || !same(item!, pr)) return;
-  if (pr.unavailable) return toast('O código desta PR não está disponível agora.', true);
+  if (pr.unavailable) return toast(tr('O código desta PR não está disponível agora.'), true);
   const line = whereIs(diffOf(get()).prHunks[code.path] ?? [], code);
   if (!pr.files.some((f) => f.path === code.path)) return push({ kind: 'file', loc: { path: code.path, line: code.start } });
   await goTo(code.path, code.side === 'RIGHT' ? line : null);
@@ -500,7 +501,7 @@ export function listen() {
   api.on('progress', (chars, progress) => set({ progress: { chars, step: progress } }));
   api.on('panelProgress', (panelStep) => set({ panelStep }));
   api.on('compacted', (repo, before, after) => {
-    toast(`${before} aprendizados antigos de ${repoName(repo)} foram resumidos em ${after}. Confira em "Editar aprendizados".`);
+    toast(tr('{before} aprendizados antigos de {repoName} foram resumidos em {after}. Confira em "Editar aprendizados".', { before, repoName: repoName(repo), after }));
     qc.invalidateQueries({ queryKey: ['lessons'] });
   });
 }

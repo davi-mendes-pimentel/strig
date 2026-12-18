@@ -22,9 +22,11 @@ TypeScript, com React 19, Tailwind e componentes shadcn/ui, compilado pelo elect
 - `src/preload`: a ponte entre o motor e a tela.
 - `src/renderer/src`: a tela. `lib/api.ts` é o único módulo que fala com o motor; `lib/store.ts` guarda o estado da revisão (Zustand) e `lib/queries.ts`, as consultas (TanStack Query).
   - `lib/diff.ts` monta o diff, sem React; `components/diff` só desenha.
+- Idiomas: todo texto visível passa por `tr('texto em português')` (`src/shared/i18n.ts`), e a tradução em inglês fica em `src/shared/en.ts`, com o texto em português como chave. `{nome}` no texto é um marcador preenchido por `tr(texto, { nome })`. Os prompts longos ao Claude têm as duas versões lado a lado, escolhidas por `lang()`. Um teste falha se algum texto novo ficar sem tradução.
 
 ## Uso
 
+- **Idioma**: em Configurações, português ou inglês. Vale para a interface e para o que o Claude escreve a partir daí (análises, respostas, comentários, mensagens de commit); análises já salvas continuam no idioma em que foram feitas. Trocar reinicia o app.
 - **Menu lateral**: PRs que aguardam sua revisão, PRs que você já revisou, PRs suas, análises salvas e repositórios, cada um com suas PRs e branches. O campo de busca também aceita a URL de uma PR.
 - **Onde você está em cada PR**: as listas mostram se você aprovou, pediu mudanças, está revisando (comentou ou já marcou algo como visto) ou ainda não abriu a PR. Se chegaram commits depois da sua aprovação ou do seu pedido de mudanças, a lista avisa. No Bitbucket, o app não sabe em que commit você decidiu. A lista de PRs de um repositório do GitHub traz as 100 atualizadas mais recentemente.
 - **Código**: diff unificado, lado a lado ou inteligente (unificado em arquivos novos ou removidos, lado a lado nos que só mudaram), com árvore de arquivos, marcação das palavras alteradas e linhas ocultas que se abrem com um clique. "Visto" vale até o arquivo mudar de novo. Também dá para selecionar um bloco e marcar só ele (ou teclar `v`): as linhas se recolhem, e voltam sozinhas se um commit novo mudar alguma delas. Quando todas as linhas alteradas foram vistas, o arquivo é marcado. Depois de uma análise, os arquivos podem ser ordenados por domínio, do mais crítico ao menos.

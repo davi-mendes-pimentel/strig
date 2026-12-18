@@ -4,8 +4,9 @@ import { DECLARATION, declaredName, WORDS } from '../shared/symbols.ts';
 import type { Hunk, Impact, PrFile, Spot, Use } from '../shared/types.ts';
 import type { Inspector } from './inspect.ts';
 import type { CodeSymbol, Json } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
-const KIND: Record<number, string> = { 5: 'classe', 6: 'método', 7: 'propriedade', 8: 'campo', 9: 'construtor', 10: 'enum', 11: 'interface', 12: 'função', 13: 'variável', 14: 'constante', 23: 'struct', 26: 'tipo' };
+const KIND: Record<number, string> = { 5: tr('classe'), 6: tr('método'), 7: tr('propriedade'), 8: tr('campo'), 9: tr('construtor'), 10: 'enum', 11: 'interface', 12: tr('função'), 13: tr('variável'), 14: tr('constante'), 23: 'struct', 26: tr('tipo') };
 const CONTAINER = new Set([2, 3, 4, 5, 19, 23]); // módulo, namespace, pacote, classe, objeto (impl), struct
 const PROSE = /\.(md|mdx|txt|rst|adoc|json|ya?ml|toml|lock|csv|svg|css|scss|html)$/i;
 const MAX_SYMBOLS = 150;

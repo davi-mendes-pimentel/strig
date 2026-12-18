@@ -283,6 +283,6 @@ export interface Settings {
   models: { id: string; label: string }[];
 }
 export type Theme = 'system' | 'light' | 'dark';
-export interface Prefs { theme: Theme }
+export interface Prefs { theme: Theme; lang?: 'pt' | 'en' }
 export interface ServerInfo { name: string; ext: string[]; from: 'local' | 'builtin' | 'installed' | null; installable: boolean; origin?: string; blocked: boolean }
 export interface Sources { sandbox: boolean; servers: ServerInfo[]; text: string; defaults: string }

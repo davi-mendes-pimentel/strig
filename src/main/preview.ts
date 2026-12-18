@@ -8,11 +8,12 @@ import { listFiles, readSources, snapshot, systemEnv } from './git.ts';
 import { CACHE } from './inspect.ts';
 import type { AppState, FrontApp, PrFile } from '../shared/types.ts';
 import type { Json } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 export interface News { phase?: AppState['phase']; url?: string; text?: string }
 
 const exec = promisify(execFile);
-const FRAMEWORKS: Record<string, string> = { next: 'Next.js', nuxt: 'Nuxt', astro: 'Astro', '@sveltejs/kit': 'SvelteKit', '@angular/core': 'Angular', gatsby: 'Gatsby', '@remix-run/react': 'Remix', 'react-scripts': 'Create React App', vite: 'Vite', '@vue/cli-service': 'Vue CLI', parcel: 'Parcel' };
+const FRAMEWORKS: Record<string, string> = { next: 'Next.js', nuxt: 'Nuxt', astro: 'Astro', '@sveltejs/kit': 'SvelteKit', '@angular/core': 'Angular', gatsby: 'Gatsby', '@remix-run/react': 'Remix', 'react-scripts': tr('Create React App'), vite: 'Vite', '@vue/cli-service': tr('Vue CLI'), parcel: 'Parcel' };
 const SCRIPTS = ['dev', 'start:dev', 'serve', 'start', 'storybook'];
 const LOCKS: Record<string, string> = { 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun', 'package-lock.json': 'npm' };
 const MARKS: Record<string, string> = { '.modules.yaml': 'pnpm', '.yarn-integrity': 'yarn', '.yarn-state.yml': 'yarn', '.package-lock.json': 'npm' };
@@ -94,11 +95,11 @@ export function startApp({ dir, sha }: { dir: string; sha: string }, app: FrontA
     await mkdir(CACHE, { recursive: true, mode: 0o700 });
     home = await mkdtemp(join(CACHE, 'pr-'));
     const root = join(home, 'code');
-    on({ phase: 'copying', text: 'Copiando o código da PR…\n' });
+    on({ phase: 'copying', text: tr('Copiando o código da PR…\n') });
     await snapshot(dir, sha, root);
     if (env) for (const path of app.env) await cp(join(dir, path), join(root, path));
     if (app.ready) {
-      on({ text: 'Copiando o node_modules do clone…\n' });
+      on({ text: tr('Copiando o node_modules do clone…\n') });
       // cópia, não link: o servidor escreve ali dentro e não pode mexer no clone
       for (const p of (await listFiles(dir, sha)).filter((x) => basename(x) === 'package.json' && !x.includes('node_modules/'))) {
         const from = join(dir, dirname(p), 'node_modules');
@@ -117,7 +118,7 @@ export function startApp({ dir, sha }: { dir: string; sha: string }, app: FrontA
       on({ text: plain(text) });
     });
     const code = await new Promise((resolve, reject) => mine.on('error', reject).on('close', resolve));
-    if (!signal.aborted) on({ text: `\nO comando terminou (código ${code}).${code === 127 ? ' O programa não foi encontrado.' : ''}\n` });
+    if (!signal.aborted) on({ text: tr('\nO comando terminou (código {code}).{v1}\n', { code, v1: code === 127 ? tr(' O programa não foi encontrado.') : '' }) });
   };
   const done: Promise<void> = run().catch((e: Error) => {
     if (!signal.aborted) on({ text: `\n${e.message}\n` });
@@ -144,12 +145,12 @@ export function screenUrl(base: string, route: string) {
   try {
     root = new URL(base);
   } catch {
-    throw new Error('Informe o endereço completo, como http://localhost:3000.');
+    throw new Error(tr('Informe o endereço completo, como http://localhost:3000.'));
   }
-  if (!/^https?:$/.test(root.protocol)) throw new Error('O endereço precisa começar por http:// ou https://.');
+  if (!/^https?:$/.test(root.protocol)) throw new Error(tr('O endereço precisa começar por http:// ou https://.'));
   const path = `/${String(route ?? '').trim().replace(/^[/\\]+/, '')}`;
   const prefix = root.pathname.replace(/\/$/, '');
   const url = new URL(prefix && path !== prefix && !path.startsWith(`${prefix}/`) ? prefix + path : path, root.origin);
-  if (url.origin !== root.origin) throw new Error('A rota aponta para outro site.');
+  if (url.origin !== root.origin) throw new Error(tr('A rota aponta para outro site.'));
   return url.href;
 }

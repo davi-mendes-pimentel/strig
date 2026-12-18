@@ -10,6 +10,7 @@ import { extOf, serverFor, startServer } from './lsp.ts';
 import { mergeSources } from './sources.ts';
 import type { Impact, Inspection, Loc, Place, PrFile, References, Spot } from '../shared/types.ts';
 import type { CodeSymbol, Json, Source } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 export interface Inspector {
   read(loc: Pick<Loc, 'path' | 'external'>): Promise<string | null>;
@@ -99,7 +100,7 @@ export function createInspector({ dir, sha, files }: { dir: string; sha: string;
   // Arquivos da PR vêm do git; os de fora (bibliotecas), do disco, e só os que um servidor apontou.
   const read = (loc: Pick<Loc, 'path' | 'external'>): Promise<string | null> => {
     const key = (loc.external ?? loc.path)!;
-    if (loc.external && !outside.has(loc.external)) throw new Error('Arquivo não disponível.');
+    if (loc.external && !outside.has(loc.external)) throw new Error(tr('Arquivo não disponível.'));
     if (!texts.has(key)) texts.set(key, loc.external ? readFile(key, 'utf8').catch(() => null) : readSources(dir, sha, [key]).then((s) => s[key]));
     return texts.get(key)!;
   };
@@ -109,7 +110,7 @@ export function createInspector({ dir, sha, files }: { dir: string; sha: string;
     const spec = await serverFor(extOf(path), sources, base);
     if (!spec || closed) return null;
     if (!servers.has(spec.name)) servers.set(spec.name, workspace().then(({ root, cache }) => {
-      if (closed) throw new Error('PR fechada.');
+      if (closed) throw new Error(tr('PR fechada.'));
       return startServer(spec, root, cache);
     }));
     const s = await servers.get(spec.name)!;

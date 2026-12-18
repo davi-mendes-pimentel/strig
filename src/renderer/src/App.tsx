@@ -14,6 +14,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { SymbolCard } from '@/components/SymbolCard';
 import { Loading } from '@/components/text';
 import { Button, IconButton } from '@/components/ui/button';
+import { tr } from '../../shared/i18n.ts';
 
 const toggleSidebar = () => setSidebar(!useApp.getState().navOpen);
 
@@ -68,10 +69,10 @@ function onFocus() {
 function Task() {
   const running = useApp((s) => s.running), progress = useApp((s) => s.progress);
   if (!running) return null;
-  return <div id="task" role="status"><LoaderCircle className="icon spin" /><span id="task-text">{!progress ? `O Claude está lendo ${running}…` : `Analisando ${running}: ${progress.step ? stepText(progress.step) : `${nf.format(progress.chars)} caracteres escritos`}`}</span><Button id="cancel" onClick={() => api.cancel()}>Cancelar</Button></div>;
+  return <div id="task" role="status"><LoaderCircle className="icon spin" /><span id="task-text">{!progress ? tr('O Claude está lendo {running}…', { running }) : tr('Analisando {running}: {v1}', { running, v1: progress.step ? stepText(progress.step) : `${nf.format(progress.chars)} caracteres escritos` })}</span><Button id="cancel" onClick={() => api.cancel()}>{tr('Cancelar')}</Button></div>;
 }
 function Toasts() {
-  return <div id="toasts" role="status" aria-live="polite">{useToasts().map((t) => <div key={t.id} className={`toast ${t.error ? 'error' : ''}`}>{t.error ? <CircleAlert className="icon" /> : <CircleCheck className="icon" />}<span>{t.message}</span><IconButton label="Fechar aviso" onClick={() => closeToast(t.id)}><X className="icon" /></IconButton></div>)}</div>;
+  return <div id="toasts" role="status" aria-live="polite">{useToasts().map((t) => <div key={t.id} className={`toast ${t.error ? 'error' : ''}`}>{t.error ? <CircleAlert className="icon" /> : <CircleCheck className="icon" />}<span>{t.message}</span><IconButton label={tr('Fechar aviso')} onClick={() => closeToast(t.id)}><X className="icon" /></IconButton></div>)}</div>;
 }
 
 export function App() {
@@ -92,10 +93,10 @@ export function App() {
     <div id="app" className={navOpen ? '' : 'nav-closed'}>
       <Sidebar />
       <div id="nav-backdrop" onClick={() => setSidebar(false)} />
-      <IconButton id="nav-toggle" label="Mostrar ou ocultar o menu" title="Mostrar ou ocultar o menu (b)" aria-controls="sidebar" aria-expanded={navOpen} onClick={toggleSidebar}><PanelLeft className="icon" /></IconButton>
+      <IconButton id="nav-toggle" label={tr('Mostrar ou ocultar o menu')} title={tr('Mostrar ou ocultar o menu (b)')} aria-controls="sidebar" aria-expanded={navOpen} onClick={toggleSidebar}><PanelLeft className="icon" /></IconButton>
       <main id="content">
         {view === 'home' && <Home />}
-        {view === 'loading' && <div id="loading" className="page"><Loading text="Preparando o diff…" /></div>}
+        {view === 'loading' && <div id="loading" className="page"><Loading text={tr('Preparando o diff…')} /></div>}
         {view === 'clone' && <AskClone />}
         {view === 'pr' && <PrView />}
       </main>

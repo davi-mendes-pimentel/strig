@@ -9,6 +9,7 @@ import { listFiles, readSources, snapshot } from './git.ts';
 import { CACHE } from './inspect.ts';
 import { childEnv, userPath } from './preview.ts';
 import type { Json } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 const exec = promisify(execFile);
 const exists = (path: string) => access(path).then(() => true, () => false);
@@ -126,7 +127,7 @@ export function runTests({ dir, sha }: { dir: string; sha: string }, run: Omit<T
     await mkdir(CACHE, { recursive: true, mode: 0o700 });
     home = await mkdtemp(join(CACHE, 'tests-'));
     const root = join(home, 'code');
-    say('Copiando o código da PR…\n');
+    say(tr('Copiando o código da PR…\n'));
     await snapshot(dir, sha, root);
     const tracked = await listFiles(dir, sha);
     const dirs = [...new Set(tracked.filter((p) => MARKERS.includes(basename(p))).map((p) => dirname(p)))];
@@ -145,7 +146,7 @@ export function runTests({ dir, sha }: { dir: string; sha: string }, run: Omit<T
     pid = child.pid;
     for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', say);
     state.code = await new Promise<number | null>((resolve, reject) => child.on('error', reject).on('close', resolve));
-    if (!signal.aborted) say(`\n${state.code === 0 ? 'Passou' : `Falhou (código ${state.code})`}${state.code === 127 ? '. O programa não foi encontrado.' : ''}\n`);
+    if (!signal.aborted) say(`\n${state.code === 0 ? 'Passou' : tr('Falhou (código {code})', { code: state.code })}${state.code === 127 ? '. O programa não foi encontrado.' : ''}\n`);
   };
   const done: Promise<void> = go().catch((e: Error) => {
     if (!signal.aborted) say(`\n${e.message}\n`);

@@ -3,6 +3,7 @@ import { checkReview } from './pr.ts';
 import { parsePrUrl, place } from '../shared/repo.ts';
 import type { Check, Checks, Comment, Discussion, MergeInfo, MergeOptions, PrItem, Verdict, ReviewInput, InlineComment, Thread, Target } from '../shared/types.ts';
 import type { Basic, Failure, Json, Meta, PrRef } from './types.ts';
+import { tr } from '../shared/i18n.ts';
 
 type Auth = Basic | undefined;
 type Answer = { method?: string; body?: Json; as?: (res: Response) => Json };
@@ -12,7 +13,7 @@ const API = 'https://api.bitbucket.org/2.0';
 // path: caminho da API ou a URL `next` de uma página. `as` diz como ler a resposta.
 async function call(path: string, auth: Auth, { method = 'GET', body, as = (res) => res.json() }: Answer = {}): Promise<Json> {
   const url = path.startsWith('/') ? API + path : path;
-  if (!url.startsWith(`${API}/`)) throw new Error('O Bitbucket devolveu um endereço inesperado.'); // a credencial não sai para outro servidor
+  if (!url.startsWith(`${API}/`)) throw new Error(tr('O Bitbucket devolveu um endereço inesperado.')); // a credencial não sai para outro servidor
   const res = await fetch(url, {
     method,
     ...(body && { body: JSON.stringify(body) }),
@@ -27,10 +28,10 @@ async function call(path: string, auth: Auth, { method = 'GET', body, as = (res)
   const { error }: Json = await res.json().catch(() => ({}));
   const message = error?.message ?? '';
   const fail = (text: string) => Object.assign(new Error(text), { status: res.status });
-  if (res.status === 401) throw fail('O Bitbucket recusou o e-mail ou o token. Confira-os em Configurações; o token pode ter vencido.');
-  if (res.status === 403) throw fail(`O Bitbucket não permitiu a operação. Confira as permissões do token em Configurações. ${message}`.trim());
-  if (res.status === 404) throw fail('Não encontrado no Bitbucket. Se o repositório for privado, a conta e o token precisam ter acesso a ele.');
-  if (res.status === 429) throw fail('Limite de requisições do Bitbucket atingido. Aguarde e tente novamente.');
+  if (res.status === 401) throw fail(tr('O Bitbucket recusou o e-mail ou o token. Confira-os em Configurações; o token pode ter vencido.'));
+  if (res.status === 403) throw fail(tr('O Bitbucket não permitiu a operação. Confira as permissões do token em Configurações. {message}', { message }).trim());
+  if (res.status === 404) throw fail(tr('Não encontrado no Bitbucket. Se o repositório for privado, a conta e o token precisam ter acesso a ele.'));
+  if (res.status === 429) throw fail(tr('Limite de requisições do Bitbucket atingido. Aguarde e tente novamente.'));
   const details = Object.values(error?.fields ?? {}).flat().join('; ');
   throw fail(`Bitbucket respondeu ${res.status}: ${message}${details ? ` (${details})` : ''}`);
 }
@@ -87,27 +88,27 @@ export function toItem(p: Json, uuid?: string): PrItem {
 const REVIEW_REPOS = 30;
 
 export async function fetchHome(auth: Auth) {
-  if (!auth) throw new Error('Informe o e-mail e o token do Bitbucket em Configurações.');
+  if (!auth) throw new Error(tr('Informe o e-mail e o token do Bitbucket em Configurações.'));
   const notes: string[] = [];
   // um workspace pode exigir outro tipo de login; os demais continuam aparecendo
   const each = async <T>(list: T[], what: string, load: (item: T) => Promise<Json[]>): Promise<Json[]> => {
     const done = await Promise.allSettled(list.map(load));
     const failed = done.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failed.length && failed.length === done.length) throw failed[0].reason;
-    if (failed.length) notes.push(`${what}: ${failed.length} de ${list.length} não responderam. ${failed[0].reason.message}`);
+    if (failed.length) notes.push(tr('{what}: {length} de {length2} não responderam. {message}', { what, length: failed.length, length2: list.length, message: failed[0].reason.message }));
     return done.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   };
   const [{ uuid }, access] = await Promise.all([me(auth), getAll('/user/workspaces?pagelen=100', auth)]);
   const spaces = access.map((a): string => a.workspace.slug);
   const [mine, found] = await Promise.all([
-    each(spaces, 'PRs por workspace', (s) => getAll(`/workspaces/${enc(s)}/pullrequests/${enc(uuid)}?state=OPEN&pagelen=50&fields=next,${ITEM}`, auth)),
-    each(spaces, 'Repositórios por workspace', (s) => getAll(`/repositories/${enc(s)}?role=member&sort=-updated_on&pagelen=100&fields=next,values.full_name,values.is_private,values.mainbranch.name,values.language,values.updated_on`, auth)),
+    each(spaces, tr('PRs por workspace'), (s) => getAll(`/workspaces/${enc(s)}/pullrequests/${enc(uuid)}?state=OPEN&pagelen=50&fields=next,${ITEM}`, auth)),
+    each(spaces, tr('Repositórios por workspace'), (s) => getAll(`/repositories/${enc(s)}?role=member&sort=-updated_on&pagelen=100&fields=next,values.full_name,values.is_private,values.mainbranch.name,values.language,values.updated_on`, auth)),
   ]);
   const newest = (key: string) => (a: Json, b: Json) => String(b[key]).localeCompare(String(a[key]));
   const repos = found.sort(newest('updated_on'));
   const q = enc(`state="OPEN" AND reviewers.uuid="${uuid}"`);
-  const asked = await each(repos.slice(0, REVIEW_REPOS), 'PRs para revisar, por repositório', (r) => getAll(`/repositories/${r.full_name}/pullrequests?q=${q}&pagelen=50&fields=next,${ITEM}${MINE}`, auth));
-  if (repos.length > REVIEW_REPOS) notes.push(`"Aguardando sua revisão" olha os ${REVIEW_REPOS} repositórios com atividade mais recente, de ${repos.length}.`);
+  const asked = await each(repos.slice(0, REVIEW_REPOS), tr('PRs para revisar, por repositório'), (r) => getAll(`/repositories/${r.full_name}/pullrequests?q=${q}&pagelen=50&fields=next,${ITEM}${MINE}`, auth));
+  if (repos.length > REVIEW_REPOS) notes.push(tr('"Aguardando sua revisão" olha os {REVIEW_REPOS} repositórios com atividade mais recente, de {length}.', { REVIEW_REPOS, length: repos.length }));
   // quem já aprovou ou pediu mudanças continua na lista de revisores; aqui só interessa o que falta
   const decided = (p: Json) => p.participants?.some((x: Json) => x.user?.uuid === uuid && x.state);
   const group = (list: Json[]) => ({ total: list.length, items: list.map((p) => toItem(p, uuid)).sort(newest('updated')) });
@@ -125,7 +126,7 @@ export async function fetchRepoPrs(repo: string, auth: Auth) {
 const STATES: Record<string, string> = { OPEN: 'open', MERGED: 'merged', DECLINED: 'closed', SUPERSEDED: 'closed' };
 export async function fetchPrMeta(pr: Target, auth: Auth): Promise<Meta> {
   const p = await call(prRoot(pr), auth);
-  if (!p.source.commit || !p.destination.commit) throw new Error('A branch desta PR não existe mais no Bitbucket.');
+  if (!p.source.commit || !p.destination.commit) throw new Error(tr('A branch desta PR não existe mais no Bitbucket.'));
   const own = place(pr.repo).path;
   const from = p.source.repository?.full_name ?? own;
   const [base, head] = await Promise.all([fullHash(pr.repo, p.destination.commit.hash, auth), fullHash(pr.repo, p.source.commit.hash, auth, from)]);
@@ -146,7 +147,7 @@ export async function fetchBranchMeta({ repo, branch = '' }: Target, auth: Auth)
   const read = (name: string) => call(`${root(repo)}/refs/branches/${branchPath(name)}?fields=target.hash,target.author.raw,target.author.user.display_name`, auth);
   const { mainbranch } = await call(`${root(repo)}?fields=mainbranch.name`, auth);
   const [base, head] = await Promise.all([read(mainbranch.name), read(branch).catch((e) => {
-    throw e.status === 404 ? new Error(`A branch ${branch} não existe mais no Bitbucket.`) : e;
+    throw e.status === 404 ? new Error(tr('A branch {branch} não existe mais no Bitbucket.', { branch })) : e;
   })]);
   return {
     title: branch,
@@ -167,7 +168,7 @@ export async function fetchBranches(repo: string, auth: Auth) {
 }
 
 // ---------- Conversa ----------
-const toComment = (c: Json): Comment => ({ id: c.id, html: c.deleted ? '<p><em>Comentário excluído.</em></p>' : c.content.html, date: c.created_on, url: c.links?.html?.href, author: login(c.user) });
+const toComment = (c: Json): Comment => ({ id: c.id, html: c.deleted ? tr('<p><em>Comentário excluído.</em></p>') : c.content.html, date: c.created_on, url: c.links?.html?.href, author: login(c.user) });
 
 // Os comentários vêm em uma lista só; as respostas apontam para o comentário anterior.
 export function toThreads(comments: Json[]) {
@@ -237,7 +238,7 @@ export async function fetchDiscussion(pr: PrRef, auth: Auth): Promise<Discussion
 // No Bitbucket, um comentário ou um merge valem para a versão atual da PR, e não para a que foi revisada.
 async function sameVersion(pr: PrRef, auth: Auth, why: string) {
   const { source } = await call(`${prRoot(pr)}?fields=source.commit.hash`, auth);
-  if (!source.commit || !pr.sha.startsWith(source.commit.hash)) throw new Error(`A PR recebeu commits novos. Recarregue-a ${why}.`);
+  if (!source.commit || !pr.sha.startsWith(source.commit.hash)) throw new Error(tr('A PR recebeu commits novos. Recarregue-a {why}.', { why }));
 }
 
 export function toInlineComment({ path, side, line, start, body }: InlineComment) {
@@ -249,7 +250,7 @@ export function toInlineComment({ path, side, line, start, body }: InlineComment
 // para a tela guardar só o resto e não publicar nada em dobro: { sent: quantos comentários, body: foi?, error }
 export async function submitReview(pr: PrRef, review: ReviewInput, auth: Auth) {
   checkReview(review);
-  await sameVersion(pr, auth, 'e confira seus comentários antes de enviar');
+  await sameVersion(pr, auth, tr('e confira seus comentários antes de enviar'));
   const post = (path: string, body?: Json) => call(`${prRoot(pr)}/${path}`, auth, { method: 'POST', body, as: () => null });
   const done = { sent: 0, body: false };
   try {
@@ -309,33 +310,33 @@ export async function fetchChecks(pr: PrRef, auth: Auth): Promise<Checks> {
 
 export async function fetchJobLog(pr: PrRef, job: number | string, auth: Auth) {
   const [, pipeline, step] = /^(\{[\w-]+\})\/(\{[\w-]+\})$/.exec(String(job)) ?? [];
-  if (!step) throw new Error('Etapa inválida.');
+  if (!step) throw new Error(tr('Etapa inválida.'));
   return call(`${root(pr.repo)}/pipelines/${enc(pipeline)}/steps/${enc(step)}/log`, auth, { as: (res) => res.text() }).catch((e) => {
-    throw [403, 404].includes(e.status) ? new Error('O log não está disponível. Ele pode ter expirado, a etapa pode não ter começado, ou falta ao token a permissão read:pipeline:bitbucket.') : e;
+    throw [403, 404].includes(e.status) ? new Error(tr('O log não está disponível. Ele pode ter expirado, a etapa pode não ter começado, ou falta ao token a permissão read:pipeline:bitbucket.')) : e;
   });
 }
 
 // ---------- Merge ----------
 const KINDS: Record<string, string> = {
-  minimum_approvals: 'aprovações suficientes', minimum_default_reviewer_approvals: 'aprovação dos revisores padrão', minimum_successful_builds: 'builds com sucesso', resolved_tasks: 'tarefas resolvidas',
-  no_changes_requested: 'nenhum pedido de mudança', comments_resolved: 'conversas resolvidas',
+  minimum_approvals: tr('aprovações suficientes'), minimum_default_reviewer_approvals: tr('aprovação dos revisores padrão'), minimum_successful_builds: tr('builds com sucesso'), resolved_tasks: 'tarefas resolvidas',
+  no_changes_requested: tr('nenhum pedido de mudança'), comments_resolved: 'conversas resolvidas',
 };
-const explain = (c: Json) => c.type === 'current_user_permission_check' ? 'Sua conta não pode mesclar neste repositório.'
-  : c.type === 'git_mergeability_check' ? (c.reason === 'conflicts' ? 'Há conflitos com a branch de destino.' : 'O git não consegue mesclar esta PR.')
-    : c.type === 'merge_queue_check' ? 'A fila de merge não está aceitando esta PR.'
-      : `Regra do repositório não atendida: ${KINDS[c.check?.kind] ?? c.check?.name ?? c.check?.kind ?? c.type}.${c.message ? ` ${c.message}` : ''}`;
+const explain = (c: Json) => c.type === 'current_user_permission_check' ? tr('Sua conta não pode mesclar neste repositório.')
+  : c.type === 'git_mergeability_check' ? (c.reason === 'conflicts' ? tr('Há conflitos com a branch de destino.') : tr('O git não consegue mesclar esta PR.'))
+    : c.type === 'merge_queue_check' ? tr('A fila de merge não está aceitando esta PR.')
+      : tr('Regra do repositório não atendida: {v0}.{v1}', { v0: KINDS[c.check?.kind] ?? c.check?.name ?? c.check?.kind ?? c.type, v1: c.message ? ` ${c.message}` : '' });
 
 export async function fetchMergeInfo(pr: PrRef, auth: Auth): Promise<MergeInfo> {
   const [p, checks]: [Json, Json[]] = await Promise.all([
     call(`${prRoot(pr)}?fields=%2Bdestination.branch.merge_strategies,%2Bdestination.branch.default_merge_strategy`, auth),
-    call(`${prRoot(pr)}/mergeability/checks`, auth).then((r) => r.values, (e) => [{ type: 'unknown', note: `Não foi possível conferir as regras do repositório: ${e.message}` }]),
+    call(`${prRoot(pr)}/mergeability/checks`, auth).then((r) => r.values, (e) => [{ type: 'unknown', note: tr('Não foi possível conferir as regras do repositório: {message}', { message: e.message }) }]),
   ]);
   const { merge_strategies: allowed, default_merge_strategy: preferred } = p.destination.branch;
   const methods = allowed?.length ? allowed : ['merge_commit', 'squash', 'fast_forward'];
   const blocking = checks.filter((c) => c.blocking);
-  const blocked = p.state !== 'OPEN' ? 'A PR não está mais aberta.'
-    : p.draft ? 'A PR ainda é um rascunho.'
-      : !p.source.commit || !pr.sha.startsWith(p.source.commit.hash) ? 'A PR recebeu commits novos. Recarregue-a e revise-os antes de mesclar.'
+  const blocked = p.state !== 'OPEN' ? tr('A PR não está mais aberta.')
+    : p.draft ? tr('A PR ainda é um rascunho.')
+      : !p.source.commit || !pr.sha.startsWith(p.source.commit.hash) ? tr('A PR recebeu commits novos. Recarregue-a e revise-os antes de mesclar.')
         : blocking.length ? blocking.map(explain).join(' ') : null;
   return {
     blocked, methods, method: methods.includes(preferred) ? preferred : methods[0], state: null,
@@ -346,19 +347,19 @@ export async function fetchMergeInfo(pr: PrRef, auth: Auth): Promise<MergeInfo> 
 
 const STRATEGIES = ['merge_commit', 'squash', 'fast_forward', 'squash_fast_forward', 'rebase_fast_forward', 'rebase_merge'];
 export function toMergePayload({ method, title, message }: MergeOptions) {
-  if (!STRATEGIES.includes(method)) throw new Error('Método de merge inválido.');
+  if (!STRATEGIES.includes(method)) throw new Error(tr('Método de merge inválido.'));
   // sem close_source_branch, valeria a escolha de quem abriu a PR, e a tela promete não apagar a branch
   return { type: 'pullrequest_merge_parameters', merge_strategy: method, close_source_branch: false, ...(title?.trim() && { message: [title.trim(), message?.trim()].filter(Boolean).join('\n\n') }) };
 }
 export async function mergePr(pr: PrRef, options: MergeOptions, auth: Auth) {
   const body = toMergePayload(options);
   // ponytail: conferido logo antes do merge, porque a API não aceita o commit esperado como o GitHub; resta uma janela de instantes
-  await sameVersion(pr, auth, 'e revise-os antes de mesclar');
+  await sameVersion(pr, auth, tr('e revise-os antes de mesclar'));
   try {
     return await call(`${prRoot(pr)}/merge`, auth, { method: 'POST', body, as: (res) => ({ queued: res.status === 202 }) });
   } catch (error) {
     const e = error as Failure;
-    throw e.status === 555 || e.name === 'TimeoutError' ? new Error('O Bitbucket demorou demais e o merge pode ter sido feito mesmo assim. Confira a PR no Bitbucket antes de tentar de novo.') : e;
+    throw e.status === 555 || e.name === 'TimeoutError' ? new Error(tr('O Bitbucket demorou demais e o merge pode ter sido feito mesmo assim. Confira a PR no Bitbucket antes de tentar de novo.')) : e;
   }
 }
 

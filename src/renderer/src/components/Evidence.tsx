@@ -10,6 +10,7 @@ import { useApp } from '@/lib/store';
 import { FixButton } from './Fix';
 import { CodeText, FileLink, Rich } from './text';
 import { Chip, Tag } from './ui/badge';
+import { tr } from '../../../shared/i18n.ts';
 
 export const ofKind = (review: Review | null, kind: FindingKind) => (review?.findings ?? []).filter((f) => (f.kind ?? 'bug') === kind);
 const MARGIN = 3, MAX_LINES = 60;
@@ -30,11 +31,11 @@ export function FindingCard({ f, code }: { f: Finding; code?: boolean }) {
     <article className={`card finding ${f.severity}`}>
       <div className="comment-head">
         <Tag className={f.severity}>{LABELS.severity[f.severity]}</Tag><strong><Rich text={f.title} /></strong>
-        {code && f.label && <Chip>{f.label}</Chip>}{f.isNew && <Chip className="info">Novo</Chip>}{dismissed && <Chip>Dispensado</Chip>}
+        {code && f.label && <Chip>{f.label}</Chip>}{f.isNew && <Chip className="info">{tr('Novo')}</Chip>}{dismissed && <Chip>{tr('Dispensado')}</Chip>}
       </div>
-      <FileLink path={f.file} line={f.line} title="Ver no diff" />
+      <FileLink path={f.file} line={f.line} title={tr('Ver no diff')} />
       {code && <Snippet f={f} />}
-      <p><Rich text={f.detail} /></p><p><strong>{code ? 'Como corrigir: ' : 'Sugestão: '}</strong><Rich text={f.suggestion} /></p>
+      <p><Rich text={f.detail} /></p><p><strong>{code ? tr('Como corrigir: ') : tr('Sugestão: ')}</strong><Rich text={f.suggestion} /></p>
       {!dismissed && <div className="row"><FixButton f={f} /></div>}
     </article>
   );

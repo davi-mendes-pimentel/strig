@@ -12,6 +12,7 @@ import { CodeText } from '../text';
 import { Chip } from '../ui/badge';
 import { Button, IconButton } from '../ui/button';
 import { CHORE, ChoreText, ComposerBox, DraftNote, FindingNote, KIND, Thread, TodoNote } from './Inline';
+import { tr } from '../../../../shared/i18n.ts';
 
 export const FILE_ICON: Partial<Record<FileStatus, LucideIcon>> = { added: FilePlus, removed: FileMinus, renamed: FileSymlink, copied: FileSymlink };
 
@@ -19,8 +20,8 @@ export const FILE_ICON: Partial<Record<FileStatus, LucideIcon>> = { added: FileP
 function MovedChip({ moved: { path, line, size, indentOnly, first }, type, file }: { moved: Moved; type: Line['type']; file: DiffFile }) {
   if (!first) return null;
   const spot = path === file.path ? `linha ${line}` : `${path}:${line}`;
-  if (type === 'add') return <Chip className="moved-chip">{indentOnly ? `${size} linhas iguais: só o lugar ou o recuo mudou` : `${size} linhas vieram de ${spot}`}</Chip>;
-  return !indentOnly && <button className="chip moved-chip" onClick={() => goTo(path, line)}>{size} linhas foram para {spot}</button>;
+  if (type === 'add') return <Chip className="moved-chip">{indentOnly ? tr('{size} linhas iguais: só o lugar ou o recuo mudou', { size }) : tr('{size} linhas vieram de {spot}', { size, spot })}</Chip>;
+  return !indentOnly && <button className="chip moved-chip" onClick={() => goTo(path, line)}>{size}{' '}{tr('linhas foram para')}{' '}{spot}</button>;
 }
 type NoteMarks = Map<string, Mark[]>; // por lado e linha
 function CodeCell({ line, mark, notes, diff, file, hunk }: { line: Line; mark?: Mark; notes?: NoteMarks; diff: Diff; file: DiffFile; hunk: number | null }) {
@@ -31,10 +32,10 @@ function CodeCell({ line, mark, notes, diff, file, hunk }: { line: Line; mark?: 
   const known = line.type === 'del' ? !diff.range?.commit : !!anchor.line;
   return (
     <td className={`code ${line.type} ${line.moved ? 'moved' : ''}`} data-side={anchor.side} data-line={known ? anchor.line : undefined} data-hunk={comment ? hunk : undefined}>
-      {comment && <button className="add-comment" tabIndex={-1} title="Comentar. Arraste para escolher várias linhas" aria-label={`Comentar na linha ${anchor.line}`}><MessageSquarePlus className="icon" /></button>}
+      {comment && <button className="add-comment" tabIndex={-1} title={tr('Comentar. Arraste para escolher várias linhas')} aria-label={tr('Comentar na linha {line}', { line: anchor.line })}><MessageSquarePlus className="icon" /></button>}
       {line.moved && <MovedChip moved={line.moved} type={line.type} file={file} />}
       <CodeText text={line.text} language={file.language} mark={mark} notes={notes?.get(`${anchor.side}${anchor.line}`)} />
-      {line.noEol && <span className="no-eol" title="Sem quebra de linha no fim do arquivo"> ⊘</span>}
+      {line.noEol && <span className="no-eol" title={tr('Sem quebra de linha no fim do arquivo')}> ⊘</span>}
     </td>
   );
 }
@@ -58,7 +59,7 @@ function SeenBar({ file, at, open, rows, span }: { file: DiffFile; at: string; o
   const old = rows.flatMap((r) => r.left ?? []), now = rows.flatMap((r) => r.right ?? []), [from, to] = [(now[0] ?? old[0]), (now.at(-1) ?? old.at(-1))];
   return (
     <tr className="hunk seen-bar" data-at={at} data-lines={[...old.map((n) => `L${n}`), ...now.map((n) => `R${n}`)].join(' ')}>
-      <td colSpan={span}><Button variant="link" aria-expanded={open} title={open ? 'Recolher' : 'Mostrar as linhas'} onClick={() => toggleSeen(file.key, at, !open)}><ChevronRight className="icon chevron" /><Eye className="icon" />{plural(rows.length, 'linha vista', 'linhas vistas')} ({from === to ? from : `${from} a ${to}`})</Button> <Button variant="link" onClick={() => setSeen({ key: file.key, old, new: now }, false)}>Desmarcar</Button></td>
+      <td colSpan={span}><Button variant="link" aria-expanded={open} title={open ? tr('Recolher') : tr('Mostrar as linhas')} onClick={() => toggleSeen(file.key, at, !open)}><ChevronRight className="icon chevron" /><Eye className="icon" />{plural(rows.length, tr('linha vista'), tr('linhas vistas'))} ({from === to ? from : `${from} a ${to}`})</Button> <Button variant="link" onClick={() => setSeen({ key: file.key, old, new: now }, false)}>{tr('Desmarcar')}</Button></td>
     </tr>
   );
 }
@@ -133,11 +134,11 @@ function FileBody({ diff, file, threads }: { diff: Diff; file: DiffFile; threads
       if (isSeen[i] && !opened) return <Fragment key={row.key}>{bar}{notesHere}</Fragment>;
       return <Fragment key={row.key}>{bar}{choresAt(i).map((c) => <tr key={`c${c.start}`} className="chore-row"><td colSpan={span}><div><ChoreText why={c.why} /></div></td></tr>)}<CodeRow row={row} bar={`${barOf(row.right)}${isSeen[i] ? ' seen' : ''}`} notes={noted} split={split} diff={diff} file={file} />{notesHere}</Fragment>;
     }
-    if (row.kind === 'gap') return <tr key={row.key} className="hunk"><td colSpan={span}><Button variant="link" title="Mostrar mais 20 linhas" onClick={() => reveal(file, row.i)}><UnfoldVertical className="icon" />{Number.isFinite(row.hidden) ? plural(row.hidden, 'linha oculta', 'linhas ocultas') : 'Mostrar mais linhas'}</Button>{row.section && <code>{row.section}</code>}</td></tr>;
+    if (row.kind === 'gap') return <tr key={row.key} className="hunk"><td colSpan={span}><Button variant="link" title={tr('Mostrar mais 20 linhas')} onClick={() => reveal(file, row.i)}><UnfoldVertical className="icon" />{Number.isFinite(row.hidden) ? plural(row.hidden, tr('linha oculta'), tr('linhas ocultas')) : tr('Mostrar mais linhas')}</Button>{row.section && <code>{row.section}</code>}</td></tr>;
     // blocos do mesmo arquivo que tratam de outro problema: ficam recolhidos, com o nome dele
     const hunks = file.hunks.slice(row.from, row.to + 1), goals = review?.goals ?? [];
     const names = [...new Set(hunkGoals(file.path, hunks, goals).flatMap((own) => (own.length ? own : [null])))].map((i) => goalName(goals, i));
-    return <tr key={row.key} className="hunk foreign"><td colSpan={span}><Button variant="link" title="Mostrar aqui também" onClick={() => unfold(file.key, peek ?? [], row.from, row.to)}><UnfoldVertical className="icon" />{plural(hunks.length, 'bloco', 'blocos')} de: {names.join('; ')}</Button></td></tr>;
+    return <tr key={row.key} className="hunk foreign"><td colSpan={span}><Button variant="link" title={tr('Mostrar aqui também')} onClick={() => unfold(file.key, peek ?? [], row.from, row.to)}><UnfoldVertical className="icon" />{plural(hunks.length, tr('bloco'), tr('blocos'))}{' '}{tr('de:')}{' '}{names.join('; ')}</Button></td></tr>;
   });
   return <>
     {chores.filter((c) => !c.start).map((c) => <div key={c.why} className="chore-note"><ChoreText why={c.why} /></div>)}
@@ -147,7 +148,7 @@ function FileBody({ diff, file, threads }: { diff: Diff; file: DiffFile; threads
         <colgroup>{split ? <><col className="n" /><col /><col className="n" /><col /></> : <><col className="n" /><col className="n" /><col /></>}</colgroup>
         <tbody>{body}</tbody>
       </table>
-    ) : <p className="file-note">{file.onlyBlank ? 'Só mudaram espaços em branco.' : file.binary ? 'Arquivo binário.' : file.status === 'renamed' ? 'Renomeado sem mudança no conteúdo.' : 'Sem mudança de conteúdo para mostrar.'}</p>}
+    ) : <p className="file-note">{file.onlyBlank ? tr('Só mudaram espaços em branco.') : file.binary ? tr('Arquivo binário.') : file.status === 'renamed' ? tr('Renomeado sem mudança no conteúdo.') : tr('Sem mudança de conteúdo para mostrar.')}</p>}
   </>;
 }
 
@@ -170,20 +171,20 @@ export const FileSection = memo(function FileSection({ diff, file, threads }: { 
   return (
     <section ref={ref} className={`file ${open ? '' : 'closed'}`} data-key={file.key} data-path={file.path}>
       <header className="file-head">
-        <IconButton label="Mostrar ou ocultar o diff" aria-expanded={open} className="border-0 p-0" onClick={() => patchUi(file.key, { open: !open })}><ChevronRight className="icon chevron" /></IconButton>
+        <IconButton label={tr('Mostrar ou ocultar o diff')} aria-expanded={open} className="border-0 p-0" onClick={() => patchUi(file.key, { open: !open })}><ChevronRight className="icon chevron" /></IconButton>
         <Icon className={`icon ${file.status}`} />
         <span className="file-path" title={file.path}>{file.previous && <span className="muted">{file.previous} → </span>}{file.path}</span>
-        <IconButton label="Copiar caminho" run={async () => {
+        <IconButton label={tr('Copiar caminho')} run={async () => {
           await navigator.clipboard.writeText(file.path);
-          toast('Caminho copiado.');
+          toast(tr('Caminho copiado.'));
         }}><Copy className="icon" /></IconButton>
         <span className="spacer" />
-        {file.only && <Chip title="O arquivo trata de mais de um problema; aqui estão só os blocos deste">{file.only.size} de {plural(file.hunks.length, 'bloco', 'blocos')}</Chip>}
-        {chore && <Chip title={CHORE[chore]}><CHORE.icon className="icon" />{chore === 'all' ? 'Chore' : 'Chore em parte'}</Chip>}
-        {file.omitted && <Chip title="O Claude não recebe o diff deste arquivo">Fora da análise: {file.omitted}</Chip>}
+        {file.only && <Chip title={tr('O arquivo trata de mais de um problema; aqui estão só os blocos deste')}>{file.only.size}{' '}{tr('de')}{' '}{plural(file.hunks.length, 'bloco', 'blocos')}</Chip>}
+        {chore && <Chip title={CHORE[chore]}><CHORE.icon className="icon" />{chore === 'all' ? tr('Chore') : tr('Chore em parte')}</Chip>}
+        {file.omitted && <Chip title={tr('O Claude não recebe o diff deste arquivo')}>{tr('Fora da análise:')}{' '}{file.omitted}</Chip>}
         <span className="plus">+{nf.format(file.additions)}</span><span className="minus">−{nf.format(file.deletions)}</span>
-        {done > 0 && !viewed && !diff.range && <Chip className="seen-count" title="Linhas alteradas que você já marcou como vistas"><Eye className="icon" />{nf.format(done)} de {nf.format(total)}</Chip>}
-        <label className="viewed"><input type="checkbox" checked={viewed} onChange={(e) => setViewed(file, e.target.checked)} />Visto</label>
+        {done > 0 && !viewed && !diff.range && <Chip className="seen-count" title={tr('Linhas alteradas que você já marcou como vistas')}><Eye className="icon" />{nf.format(done)}{' '}{tr('de')}{' '}{nf.format(total)}</Chip>}
+        <label className="viewed"><input type="checkbox" checked={viewed} onChange={(e) => setViewed(file, e.target.checked)} />{tr('Visto')}</label>
       </header>
       {/* reserva espaço até o arquivo ser desenhado */}
       <div className="file-body" style={open && !rendered ? { minHeight: lines * 21 } : undefined}>{open && rendered && <FileBody diff={diff} file={file} threads={threads} />}</div>
