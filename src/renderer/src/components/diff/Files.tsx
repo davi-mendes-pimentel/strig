@@ -126,7 +126,7 @@ function useRanges(range: Range | null): [string, string][] {
 const VIEWS: [DiffView, typeof Rows2, string, string][] = [
   ['unified', Rows2, tr('Unificado'), tr('Unificado: as duas versões em uma coluna')],
   ['split', Columns2, tr('Lado a lado'), tr('Lado a lado: a versão antiga à esquerda e a nova à direita')],
-  ['smart', WandSparkles, tr('Inteligente'), tr('Inteligente: unificado em arquivos novos ou removidos, lado a lado nos que só mudaram')],
+  ['smart', WandSparkles, tr('Inteligente'), tr('Inteligente: lado a lado só quando o arquivo tem linhas removidas e adicionadas; unificado quando só entrou ou só saiu código')],
 ];
 function Bar({ files, order }: { files: DiffFile[]; order: Order }) {
   const review = useReview(), range = useApp((s) => s.range), busy = useApp((s) => s.rangeBusy), view = useApp((s) => s.diffView), blank = useApp((s) => s.blank);

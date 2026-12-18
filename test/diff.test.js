@@ -51,8 +51,9 @@ test('visto por problema: o arquivo só conta quando todas as partes foram vista
 });
 
 test('modo inteligente e a posição do código de um TODO', () => {
-  assert.deepEqual(['added', 'removed', 'modified', 'renamed'].map((status) => isSplit('smart', { status })), [false, false, true, true]);
-  assert.ok(isSplit('split', { status: 'added' }) && !isSplit('unified', { status: 'modified' }));
+  // [adições, remoções]: novo, removido, só ganhou linhas, só perdeu, renomeado sem mudança, mudou dos dois lados
+  assert.deepEqual([[5, 0], [0, 5], [3, 0], [0, 2], [0, 0], [1, 1]].map(([additions, deletions]) => isSplit('smart', { additions, deletions })), [false, false, false, false, false, true]);
+  assert.ok(isSplit('split', { additions: 5, deletions: 0 }) && !isSplit('unified', { additions: 1, deletions: 1 }));
   const hunks = parsePatch(patch), at = (code, start, side = 'RIGHT') => whereIs(hunks, { path: 'a.ts', code, start, end: start, side });
   assert.equal(at('let x = 2;', 6), 6);
   assert.equal(at('let x = 2;', 21), 6); // mudou de linha

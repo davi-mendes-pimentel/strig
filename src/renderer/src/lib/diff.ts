@@ -7,8 +7,8 @@ import { tr } from '../../../shared/i18n.ts';
 
 export type Order = 'folder' | 'domain' | 'goal';
 export type DiffView = 'unified' | 'split' | 'smart';
-// No inteligente, só o que existe dos dois lados vai lado a lado: num arquivo novo ou removido, metade da tela ficaria vazia.
-export const isSplit = (view: DiffView, { status }: Pick<PrFile, 'status'>) => (view === 'smart' ? status !== 'added' && status !== 'removed' : view === 'split');
+// No inteligente, só vai lado a lado o arquivo com linhas tiradas e postas: se só entrou ou só saiu código (arquivo novo e removido inclusos), metade da tela ficaria vazia.
+export const isSplit = (view: DiffView, { additions, deletions }: Pick<PrFile, 'additions' | 'deletions'>) => (view === 'smart' ? additions > 0 && deletions > 0 : view === 'split');
 export type Section = 'code' | 'tests'; // a mesma tela serve às duas abas
 // Só o que mudou desde um commit (`since`), ou num commit (`commit`).
 export interface Range { since?: string; commit?: string; files: PrFile[]; commits: Commit[]; approximate?: boolean; forward?: (Patched & { hunks: Hunk[] })[] }

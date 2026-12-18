@@ -1413,7 +1413,7 @@ export default {
   "Lado a lado": "Side by side",
   "Lado a lado: a versão antiga à esquerda e a nova à direita": "Side by side: the old version on the left and the new one on the right",
   "Inteligente": "Smart",
-  "Inteligente: unificado em arquivos novos ou removidos, lado a lado nos que só mudaram": "Smart: unified for new or removed files, side by side for those that only changed",
+  "Inteligente: lado a lado só quando o arquivo tem linhas removidas e adicionadas; unificado quando só entrou ou só saiu código": "Smart: side by side only when the file has both removed and added lines; unified when code was only added or only removed",
   "Mostrar ou ocultar a árvore": "Show or hide the tree",
   "Ordem dos arquivos": "File order",
   "Analise a PR para agrupar por problema ou domínio": "Analyze the PR to group by problem or domain",
