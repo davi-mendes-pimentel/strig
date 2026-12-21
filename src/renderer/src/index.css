@@ -227,6 +227,7 @@ progress { width: 110px; height: 8px; accent-color: var(--green-line); }
 .tree-file.seen { color: var(--muted); }
 .tree-file[aria-current] { background: var(--accent-soft); }
 #diffs { display: grid; gap: 14px; min-width: 0; padding: 14px 16px 60vh; }
+.single-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .file { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; scroll-margin-top: 94px; }
 .file-head { position: sticky; top: 86px; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; background: var(--side); border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
 .file.closed > .file-head { border-bottom: 0; border-radius: 8px; }

@@ -1614,4 +1614,10 @@ export default {
   "Sobre o apontamento \"{title}\"{where}: ": "About the finding \"{title}\"{where}: ",
   "Abre a conversa com o Claude sobre este apontamento": "Opens a conversation with Claude about this finding",
   "Conversar": "Discuss",
+  "Mostra só um arquivo; a árvore, j e k trocam de arquivo": "Shows one file at a time; the tree, j and k switch files",
+  "Um por vez": "One at a time",
+  "Anterior": "Previous",
+  "Próximo": "Next",
+  "Arquivo {n} de {total}": "File {n} of {total}",
+  "Arquivos": "Files",
 } as Record<string, string>;

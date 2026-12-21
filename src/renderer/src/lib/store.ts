@@ -61,6 +61,7 @@ interface State {
   diffView: DiffView;
   blank: boolean;
   tree: boolean;
+  single: boolean; // um arquivo por vez
   search: string; // arquivos, símbolos e texto da PR
   range: Range | null;
   rangeBusy: boolean;
@@ -83,7 +84,7 @@ const NO_PR = {
 export const useApp = create<State>(() => ({
   view: 'home', clone: null, serial: 0, navOpen: pref('nav', 'open') !== 'closed', dialog: null, ...NO_PR, tab: 'files',
   model: '', full: true, explore: pref('explore', 'on') !== 'off', running: null, progress: null, panelStep: null,
-  order: pref('diff:order', 'folder') as Order, diffView: pref('diff:view', 'unified') as DiffView, blank: pref('diff:blank', 'show') === 'hide', tree: pref('diff:tree', 'shown') !== 'hidden',
+  order: pref('diff:order', 'folder') as Order, diffView: pref('diff:view', 'unified') as DiffView, blank: pref('diff:blank', 'show') === 'hide', tree: pref('diff:tree', 'shown') !== 'hidden', single: pref('diff:single', 'all') === 'one',
   panel: [],
 }));
 const get = useApp.getState, set = useApp.setState;
@@ -207,6 +208,10 @@ export function setDiffView(diffView: DiffView) {
   localStorage.setItem('diff:view', diffView);
   set({ diffView });
 }
+export function toggleSingle() {
+  localStorage.setItem('diff:single', get().single ? 'all' : 'one');
+  set({ single: !get().single });
+}
 export function toggleTree() {
   localStorage.setItem('diff:tree', get().tree ? 'hidden' : 'shown');
   set({ tree: !get().tree });
@@ -281,6 +286,7 @@ const nodeOf = (key: string) => document.querySelector<HTMLElement>(`#diffs > [d
 export function currentKey() {
   const bar = document.getElementById('files-bar');
   if (!bar) return null;
+  if (get().single) return document.querySelector<HTMLElement>('#diffs > [data-key]')?.dataset.key ?? null; // só ele está na tela
   const top = bar.getBoundingClientRect().bottom + 12;
   return [...document.querySelectorAll<HTMLElement>('#diffs > [data-key]')].findLast((n) => n.getBoundingClientRect().top <= top)?.dataset.key ?? ordered()[0]?.key ?? null;
 }
@@ -291,7 +297,10 @@ function scrollTwice(node: Element, block: ScrollLogicalPosition) {
 }
 export function goToFile(file: DiffFile, line?: number | null, side: Side = 'RIGHT') {
   showTab(file.test ? 'tests' : 'files');
-  flushSync(() => patchUi(file.key, { open: true, rendered: true }));
+  flushSync(() => {
+    if (get().single) set({ current: file.key });
+    patchUi(file.key, { open: true, rendered: true });
+  });
   const node = nodeOf(file.key);
   const find = () => (line ? node?.querySelector(`tr[data-${side === 'LEFT' ? 'left' : 'right'}="${line}"]`) : null);
   // a linha pode estar num bloco visto, que fica recolhido

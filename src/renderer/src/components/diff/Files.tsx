@@ -1,12 +1,12 @@
 // Abas Código e Testes: barra, árvore e a lista de arquivos.
-import { Check, ChevronLeft, ChevronRight, Columns2, FilePen, Files as FilesIcon, Folder, GitCommitHorizontal, ListTree, MessageSquare, Rows2, Search, Target, WandSparkles } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Columns2, File as FileIcon, FilePen, Files as FilesIcon, Folder, GitCommitHorizontal, ListTree, MessageSquare, Rows2, Search, Target, WandSparkles } from 'lucide-react';
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { choreOf, flattenTree, type TreeNode } from '../../../../shared/patch.ts';
 import type { Chore, Draft, FileStatus, Finding, Thread } from '../../../../shared/types.ts';
-import { belongs, type Diff, type DiffFile, type DiffView, findingKey, type Group, groupsOf, type Hit, isViewed, type Order, orderOf, type Range, searchDiff, type SymbolHit } from '@/lib/diff';
+import { belongs, type Diff, type DiffFile, type DiffView, findingKey, type Group, groupsOf, type Hit, isViewed, type Order, orderedFiles, orderOf, type Range, searchDiff, type SymbolHit } from '@/lib/diff';
 import { ago, LABELS, plural } from '@/lib/format';
 import { useDiscussion } from '@/lib/queries';
-import { currentKey, goToFile, rangeValue, setBlank, setOrder, setRange, setDiffView, startComment, toggleTree, useApp, useDiff, useReview } from '@/lib/store';
+import { currentKey, goToFile, rangeValue, setBlank, setOrder, setRange, setDiffView, startComment, toggleSingle, toggleTree, useApp, useDiff, useReview } from '@/lib/store';
 import { inspectClick } from '@/lib/inspect';
 import { Banner, Chevron, CommitList, Empty, markFound, Rich } from '../text';
 import { Count } from '../ui/badge';
@@ -129,7 +129,7 @@ const VIEWS: [DiffView, typeof Rows2, string, string][] = [
   ['smart', WandSparkles, tr('Inteligente'), tr('Inteligente: lado a lado só quando o arquivo tem linhas removidas e adicionadas; unificado quando só entrou ou só saiu código')],
 ];
 function Bar({ files, order }: { files: DiffFile[]; order: Order }) {
-  const review = useReview(), range = useApp((s) => s.range), busy = useApp((s) => s.rangeBusy), view = useApp((s) => s.diffView), blank = useApp((s) => s.blank);
+  const review = useReview(), range = useApp((s) => s.range), busy = useApp((s) => s.rangeBusy), view = useApp((s) => s.diffView), blank = useApp((s) => s.blank), single = useApp((s) => s.single);
   const commits = useApp((s) => s.pr!.commits) ?? [], ranges = useRanges(range);
   const seen = useApp((s) => files.filter((f) => isViewed(f, s.work.viewed)).length);
   return (
@@ -151,6 +151,10 @@ function Bar({ files, order }: { files: DiffFile[]; order: Order }) {
       <div className="segmented" role="group" aria-label={tr('Forma de ver os arquivos')}>
         {VIEWS.map(([id, Icon, name, title]) => <Button key={id} id={`view-${id}`} size="sm" title={title} aria-pressed={view === id} onClick={() => setDiffView(id)}><Icon className="icon" /><span>{name}</span></Button>)}
       </div>
+      <Button id="single" size="sm" title={tr('Mostra só um arquivo; a árvore, j e k trocam de arquivo')} aria-pressed={single} onClick={() => {
+        toggleSingle();
+        document.getElementById('content')!.scrollTop = 0;
+      }}><FileIcon className="icon" /><span>{tr('Um por vez')}</span></Button>
       <label title={tr('Esconde linhas em que só o espaço mudou. Em Python, YAML e outras em que o recuo tem significado, só ignora o espaço no fim da linha.')}><input id="blank" type="checkbox" checked={blank} onChange={(e) => setBlank(e.target.checked)} />{' '}{tr('Ocultar espaços')}</label>
       <span className="spacer" />
       <progress id="progress" aria-labelledby="progress-text" max={files.length || 1} value={seen} /><span id="progress-text" className="muted">{seen}{' '}{tr('de')}{' '}{files.length}{' '}{tr('vistos')}</span>
@@ -250,6 +254,18 @@ function useSpy(visible: boolean, ...deps: unknown[]) {
   }, [visible, ...deps]);
 }
 
+// No modo um por vez: onde se está e os vizinhos.
+function Step({ list, i }: { list: DiffFile[]; i: number }) {
+  const go = (to: number) => ({ disabled: !list[to], onClick: () => void goToFile(list[to]) });
+  return (
+    <nav className="single-step" aria-label={tr('Arquivos')}>
+      <Button {...go(i - 1)}><ChevronLeft className="icon" />{tr('Anterior')}</Button>
+      <span className="muted">{tr('Arquivo {n} de {total}', { n: i + 1, total: list.length })}</span>
+      <Button {...go(i + 1)}>{tr('Próximo')}<ChevronRight className="icon" /></Button>
+    </nav>
+  );
+}
+
 const NONE: Thread[] = [];
 export function Files({ visible, section }: { visible: boolean; section: 'code' | 'tests' }) {
   const pr = useApp((s) => s.pr)!, review = useReview(), diff = useDiff(), tree = useApp((s) => s.tree), want = useApp((s) => s.order);
@@ -257,9 +273,12 @@ export function Files({ visible, section }: { visible: boolean; section: 'code' 
   const { range } = diff, order = orderOf(want, review, range);
   const files = useMemo(() => diff.files.filter((f) => f.test === (section === 'tests')), [diff, section]);
   const groups = useMemo(() => groupsOf(files, order, review), [files, order, review]);
+  const single = useApp((s) => s.single), current = useApp((s) => s.current);
+  const list = useMemo(() => orderedFiles(groups), [groups]), at = Math.max(0, list.findIndex((f) => f.key === current)), shown = single ? list[at] : null;
+  useEffect(() => void (shown && shown.key !== current && useApp.setState({ current: shown.key })), [shown, current]); // a árvore marca o que está à vista
   useLineSelection(diff);
-  useSpy(visible, groups);
-  
+  useSpy(visible && !single, groups);
+
   return (
     <div className={`files-grid ${tree ? '' : 'no-tree'}`}>
       <Bar files={files} order={order} />
@@ -270,7 +289,7 @@ export function Files({ visible, section }: { visible: boolean; section: 'code' 
       }}>
         {range && <RangeNote range={range} />}
         {section === 'tests' && <><TestsRun /><TestsNote diff={diff} /></>}
-        {groups.map((g, i) => (
+        {shown ? <><Step list={list} i={at} /><FileSection key={shown.key} diff={diff} file={shown} threads={threads} /><Step list={list} i={at} /></> : groups.map((g, i) => (
           <Fragment key={i}>
             {g.goal && <header className="goal-head" data-goal={g.index}><Target className="icon" /><div><h2><Rich text={g.goal.title} /></h2><p><Rich text={g.goal.problem} /></p></div></header>}
             {flattenTree(g).map((f) => <FileSection key={f.key} diff={diff} file={f} threads={threads} />)}
