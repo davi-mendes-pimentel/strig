@@ -73,7 +73,7 @@ export type HostId = PlaceId;
 
 // ---------- Pedidos ao Claude ----------
 export interface Schema { type?: string; description?: string; [more: string]: unknown }
-export interface Task { system: string; schema: Schema; prompt: string; effort: 'low' | 'medium' | 'high'; cwd?: string; tools?: string[] }
+export interface Task { system: string; schema: Schema; prompt: string; effort: 'low' | 'medium' | 'high'; cwd?: string; tools?: string[]; dirs?: string[] } // dirs: outras pastas que as ferramentas podem ler
 export type OnProgress = (chars: number, step?: { tool: string; on: string }) => void;
 export interface AskOptions { signal: AbortSignal; onProgress: OnProgress }
 export interface Answer { review: Json; usage: Usage; searches?: string[]; links?: Map<string, string> }

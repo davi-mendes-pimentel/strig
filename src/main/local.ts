@@ -16,7 +16,7 @@ const top = (dir: string) => one(dir, 'rev-parse', '--show-toplevel');
 
 const BIG = 2 * 2 ** 20;
 // Arquivos novos que costumam guardar segredos. Um modelo (.env.example) pode entrar.
-const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$|dist$)[^/]*)?|\.npmrc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i;
+export const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$|dist$)[^/]*)?|\.npmrc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|[^/]*\.(pem|key|p12|pfx|keystore|jks))$/i;
 
 // Em que provedor e repositório esta pasta está: "dono/repo" ou "bitbucket:dono/repo".
 export function repoOf(remotes: string) {

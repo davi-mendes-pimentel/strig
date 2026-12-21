@@ -499,3 +499,4 @@ tr.breach > td:first-child { box-shadow: inset 4px 0 var(--red-line); }
 .prep-reply { display: grid; gap: 6px; justify-items: start; margin-top: 6px; }
 .prep-reply textarea { width: 100%; }
 }
+.related-repo { padding: 6px 0; }

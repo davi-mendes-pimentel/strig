@@ -1,7 +1,7 @@
 import './boot.ts';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, safeStorage, shell } from 'electron';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,7 @@ import { closeScreen, measureScreen, openScenario, openScreen } from './screen.t
 import { infraFacts, infraText } from './infra.ts';
 import { createHosts } from './hosts.ts';
 import { identify, listLocal, localMeta } from './local.ts';
+import { dropCopies, withRelated } from './related.ts';
 import { cleanLog, describeFiles, needsSource, targetId, toPr } from './pr.ts';
 import { choreShare, fragileShare } from '../shared/patch.ts';
 import { commitUrl, parsePrUrl, place } from '../shared/repo.ts';
@@ -175,6 +176,41 @@ handle('pickClone', async (repo) => {
   return true;
 });
 const saveClone = async (repo: string, dir: string) => writeFile(clonesFile(), JSON.stringify({ ...(await readClones()), [repo.toLowerCase()]: dir }, null, 2));
+
+// Outros projetos que o Claude pode consultar com cada repositório: { "dono/repo": ["/caminho", ...] }
+const relatedFile = () => join(app.getPath('userData'), 'related.json');
+const readRelated = async (): Promise<Record<string, string[]>> => JSON.parse(await readFile(relatedFile(), 'utf8').catch(() => '{}'));
+const MAX_RELATED = 10;
+async function changeRelated(repo: string, change: (list: string[]) => string[]) {
+  const all = await readRelated(), key = repo.toLowerCase();
+  all[key] = change(all[key] ?? []);
+  if (!all[key].length) delete all[key];
+  await writeFile(relatedFile(), JSON.stringify(all, null, 2));
+}
+handle('related', async () => {
+  const clones = await readClones(), related = await readRelated();
+  return Object.keys(clones).sort().map((repo) => ({ repo, dirs: related[repo] ?? [] }));
+});
+handle('addRelated', async (repo) => {
+  const clone = (await readClones())[repo.toLowerCase()];
+  if (!clone) throw new Error(tr('Informe antes a pasta do clone deste repositório.'));
+  const { canceled, filePaths } = await dialog.showOpenDialog(win!, { title: tr('Projeto relacionado a {repo}', { repo: place(repo).path }), properties: ['openDirectory'] });
+  if (canceled) return false;
+  const dir = (await git(filePaths[0], ['rev-parse', '--show-toplevel']).catch(() => {
+    throw new Error(tr('A pasta {dir} não é um repositório git.', { dir: filePaths[0] }));
+  })).trim();
+  await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).catch(() => {
+    throw new Error(tr('A pasta {dir} ainda não tem nenhum commit.', { dir }));
+  });
+  if (realpathSync(dir) === realpathSync(clone)) throw new Error(tr('Essa é a pasta do próprio repositório.'));
+  await changeRelated(repo, (list) => {
+    if (list.includes(dir)) return list;
+    if (list.length >= MAX_RELATED) throw new Error(tr('Cada repositório aceita até {n} projetos relacionados.', { n: MAX_RELATED }));
+    return [...list, dir];
+  });
+  return true;
+});
+handle('removeRelated', (repo, dir) => changeRelated(repo, (list) => list.filter((d) => d !== dir)));
 
 // ---------- Código desta máquina ----------
 // O que há para revisar em cada clone conhecido: alterações, branches com commits próprios e stashes.
@@ -419,13 +455,14 @@ async function keep({ id, repo, number, branch, local, sha, title, update, all }
   }
 }
 
-async function askClaude(task: Task, model: string, options: AskOptions): Promise<Answer> {
+async function askClaude(task: Task, model: string, options: AskOptions, repo?: string): Promise<Answer> {
   const { claude, useApi } = await provider();
   if (useApi) return analyze(task, model, secret('anthropic'), options);
   if (!claude) throw new Error(tr('Claude Code não encontrado. Instale-o ou informe uma chave da API em Configurações.'));
   if (!claude.loggedIn) throw new Error(tr('O Claude Code não está conectado à sua conta. Rode no terminal: {bin} auth login', { bin: claude.bin }));
   if (options.signal.aborted) throw new Error(tr('Análise cancelada.'));
-  return analyzeWithClaudeCode(claude.bin, task, model, options);
+  const related = repo ? ((await readRelated())[repo.toLowerCase()] ?? []).filter((d) => existsSync(d)) : [];
+  return analyzeWithClaudeCode(claude.bin, await withRelated(task, related), model, options);
 }
 
 // Depois de uma análise, em segundo plano. Uma falha só é tentada de novo quando o app reabrir, para não gastar o plano à toa.
@@ -458,7 +495,7 @@ handle('analyze', async (model, full, onlyNew, explore) => {
     // a consulta ao repositório usa as ferramentas do Claude Code; pela chave da API, vai só o texto
     if (explore && !(await provider()).useApi) copy = await explorer.borrow();
     if (signal.aborted) throw new Error(tr('Análise cancelada.'));
-    const result = await keep(work, await askClaude(taskFor(work, sources, copy?.root), model, options));
+    const result = await keep(work, await askClaude(taskFor(work, sources, copy?.root), model, options, target.repo));
     compactLessons(target.repo).catch((e) => console.error('Aprendizados não compactados:', e.message));
     return result;
   } finally {
@@ -512,7 +549,7 @@ handle('resolveConflicts', async (id, model, explore) => {
       tmp = await mkdtemp(join(CACHE, 'pr-'));
       await snapshot(target.dir, plan.tree ?? target.sha, join(tmp, 'code'));
     }
-    const { review, usage } = await askClaude(resolveTask(plan, history, tmp ? join(tmp, 'code') : undefined), model, { signal, onProgress: (chars, step) => tell('progress', chars, step) });
+    const { review, usage } = await askClaude(resolveTask(plan, history, tmp ? join(tmp, 'code') : undefined), model, { signal, onProgress: (chars, step) => tell('progress', chars, step) }, target.repo);
     return { ...cleanAnswer(plan, review), usage };
   } finally {
     running = undefined;
@@ -652,7 +689,7 @@ async function prepThink(target: OpenPr, prep: Prep, signal: AbortSignal, reply?
     const [head, branch] = await Promise.all([git(target.dir, ['rev-parse', 'HEAD']), git(target.dir, ['rev-parse', '--abbrev-ref', 'HEAD'])]);
     const clone = head.trim() === target.sha ? tr('na mesma versão da PR') : tr('em {v0} ({v1}), versão diferente da PR: migrações e código novos podem não estar nele', { v0: branch.trim(), v1: head.slice(0, 7) });
     if (signal.aborted) throw new Error('Cancelado.');
-    const { review } = await askClaude(prepTask(target, prep, around, clone, copy.root, reply), prep.model, { signal, onProgress: (_, step) => void (step && !signal.aborted && tell('panelProgress', step)) });
+    const { review } = await askClaude(prepTask(target, prep, around, clone, copy.root, reply), prep.model, { signal, onProgress: (_, step) => void (step && !signal.aborted && tell('panelProgress', step)) }, target.repo);
     const round = toRound(review, reply);
     prep.rounds.push(round);
     prep.phase = round.status === 'ready' || round.status === 'blocked' ? round.status : 'waiting';
@@ -734,7 +771,7 @@ handle('fixFinding', async (id, raw, model, explore) => {
   const copy = explore && !(await provider()).useApi ? await inspectorOf(id).api.borrow() : undefined;
   try {
     const [source] = Object.values(await readSources(target.dir, target.sha, [f.file]));
-    const { review, usage } = await askClaude(fixTask(target, f, source, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('fixProgress', step)) }).catch((e) => {
+    const { review, usage } = await askClaude(fixTask(target, f, source, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('fixProgress', step)) }, target.repo).catch((e) => {
       throw mine.signal.aborted ? new Error('Cancelado.') : e;
     });
     const built = await buildFix(target.dir, target.sha, review);
@@ -794,7 +831,7 @@ handle('findScenarios', async (id, model, explore) => {
   const copy = explore && !(await provider()).useApi ? await inspectorOf(id).api.borrow() : undefined;
   try {
     const [saved, previous] = await Promise.all([store.loadReview(target), store.readScenarios(target)]);
-    const { review, usage } = await askClaude(scenariosTask(target, saved?.review ?? null, previous, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('scenarioProgress', step)) }).catch((e) => {
+    const { review, usage } = await askClaude(scenariosTask(target, saved?.review ?? null, previous, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('scenarioProgress', step)) }, target.repo).catch((e) => {
       throw mine.signal.aborted ? new Error('Cancelado.') : e;
     });
     const result = toScenarios(review, target.sha, usage);
@@ -853,7 +890,7 @@ async function askFromPanel(id: string, key: string, model: string, build: (targ
     if (explore && !(await provider()).useApi) copy = await api.borrow();
     const task = await build(target, api, copy?.root);
     if (mine.signal.aborted) throw new Error(tr('Pedido cancelado.'));
-    const answer = await askClaude(task, model, { signal: mine.signal, onProgress: (_, step) => void (step && !mine.signal.aborted && tell('panelProgress', step)) }).catch((e) => {
+    const answer = await askClaude(task, model, { signal: mine.signal, onProgress: (_, step) => void (step && !mine.signal.aborted && tell('panelProgress', step)) }, target.repo).catch((e) => {
       throw mine.signal.aborted ? new Error(tr('Pedido cancelado.')) : e;
     });
     explained.set(key, answer);
@@ -1015,6 +1052,7 @@ app.on('will-quit', (e) => {
   stopPreview();
   stopTests();
   preparing?.abort();
+  track(dropCopies());
   if (!cleaning.size) return;
   e.preventDefault();
   // setImmediate: dentro deste evento, o Electron ignora um novo pedido para sair e o processo ficaria vivo sem janela

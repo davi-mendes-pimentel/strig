@@ -84,6 +84,10 @@ Para abrir uma PR, é preciso ter um clone do repositório. Na primeira vez, o a
 
 O app baixa para o clone os commits da PR que faltarem, com as suas credenciais de git ou, em clones HTTPS, com o token. Branches e arquivos de trabalho não são alterados.
 
+### Projetos relacionados
+
+Em Configurações, cada repositório pode ter projetos relacionados: outras pastas git desta máquina, como o frontend que consome uma API ou uma biblioteca interna. Com "Consultar o repositório" marcado, o Claude também lê esses projetos ao analisar, conversar, corrigir, resolver conflitos e montar cenários, para achar quem usa o que a PR muda. Ele lê uma cópia do último commit de cada projeto, feita em `~/.cache/strig` e apagada ao fechar o app. Alterações não commitadas, arquivos fora do git e arquivos que costumam guardar segredos (`.env`, chaves) ficam de fora. O Claude Code só tem permissão para ler essas cópias e a da PR. Cada repositório aceita até 10 projetos.
+
 ## Telas
 
 O Claude indica as telas e os modais que a PR altera, com a rota, os botões a clicar e o que conferir. Sem análise, o app deduz as rotas de roteadores por pasta (Next, Nuxt, SvelteKit, Astro). "Abrir" carrega a tela numa janela separada e clica nos botões até o modal aparecer; dá para simular tablet e celular. O endereço pode ser:
@@ -182,6 +186,8 @@ Em Configurações, "Exportar backup" gera um JSON com os mapas, os aprendizados
 O app também envia `CLAUDE.md`, `.claude/CLAUDE.md` e `AGENTS.md` como texto, lidos da branch de destino. Assim, a PR não consegue alterar as regras da própria revisão.
 
 ## O que sai da sua máquina
+
+Com projetos relacionados configurados e "Consultar o repositório" marcado, o Claude também pode ler o último commit desses projetos, sem os arquivos de segredo.
 
 "Propor resolução" envia os trechos em conflito com o código em volta e os títulos dos commits de cada lado; com "Consultar o repositório" marcado, o Claude também pode ler o resto do código.
 

@@ -99,13 +99,13 @@ export function createParser(onProgress: OnProgress) {
   };
 }
 
-export async function analyzeWithClaudeCode(bin: string, { system, schema, prompt, effort, cwd = tmpdir(), tools = [] }: Task, model: string, { signal, onProgress }: AskOptions) {
+export async function analyzeWithClaudeCode(bin: string, { system, schema, prompt, effort, cwd = tmpdir(), tools = [], dirs = [] }: Task, model: string, { signal, onProgress }: AskOptions) {
   if (!Object.hasOwn(MODELS, model)) throw new Error(tr('Modelo desconhecido.'));
   if (Buffer.byteLength(prompt) > MAX_STDIN) throw new Error(tr('A PR é grande demais para o Claude Code. Tente sem o código completo.'));
   // Sem configurações, hooks ou MCPs do repositório. Sem `tools`, o Claude só lê o texto enviado; com elas, o próprio
-  // Claude Code nega leituras fora de `cwd`, inclusive por link simbólico.
+  // Claude Code nega leituras fora de `cwd` e de `dirs`, inclusive por link simbólico.
   const args = ['-p', '--model', model, '--effort', effort, '--system-prompt', system, '--json-schema', JSON.stringify(schema),
-    '--tools', tools.join(','), ...(tools.includes('WebSearch') ? ['--allowedTools', 'WebSearch'] : []), '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
+    '--tools', tools.join(','), ...dirs.flatMap((d) => ['--add-dir', d]), ...(tools.includes('WebSearch') ? ['--allowedTools', 'WebSearch'] : []), '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
   const child = spawn(bin, args, { cwd, env: claudeEnv(), signal });
   const parser = createParser(onProgress);
