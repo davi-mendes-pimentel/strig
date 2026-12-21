@@ -7,7 +7,7 @@ import { LABELS } from '@/lib/format';
 import { languageOf } from '@/lib/highlight';
 import { prKey } from '@/lib/queries';
 import { useApp } from '@/lib/store';
-import { FixButton } from './Fix';
+import { FixButton, TalkButton } from './Fix';
 import { CodeText, FileLink, Rich } from './text';
 import { Chip, Tag } from './ui/badge';
 import { tr } from '../../../shared/i18n.ts';
@@ -36,7 +36,7 @@ export function FindingCard({ f, code }: { f: Finding; code?: boolean }) {
       <FileLink path={f.file} line={f.line} title={tr('Ver no diff')} />
       {code && <Snippet f={f} />}
       <p><Rich text={f.detail} /></p><p><strong>{code ? tr('Como corrigir: ') : tr('Sugestão: ')}</strong><Rich text={f.suggestion} /></p>
-      {!dismissed && <div className="row"><FixButton f={f} /></div>}
+      {!dismissed && <div className="row"><TalkButton f={f} /><FixButton f={f} /></div>}
     </article>
   );
 }

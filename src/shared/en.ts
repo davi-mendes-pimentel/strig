@@ -1611,4 +1611,7 @@ export default {
   "mais": "more",
   "caso removido": "removed case",
   "casos removidos": "removed cases",
+  "Sobre o apontamento \"{title}\"{where}: ": "About the finding \"{title}\"{where}: ",
+  "Abre a conversa com o Claude sobre este apontamento": "Opens a conversation with Claude about this finding",
+  "Conversar": "Discuss",
 } as Record<string, string>;

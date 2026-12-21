@@ -1,11 +1,11 @@
 // Corrigir um apontamento com o Claude: a proposta aparece como diff, e só vai para a PR quando a pessoa envia.
-import { Copy, LoaderCircle, Send, Square, WandSparkles } from 'lucide-react';
+import { Copy, LoaderCircle, MessageCircleQuestionMark, Send, Square, WandSparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Finding, FixProposal } from '../../../shared/types.ts';
 import { api } from '@/lib/api';
 import { errorText, stepText } from '@/lib/format';
 import { exploreNow, hostName, modelNow } from '@/lib/queries';
-import { openDialog, useApp } from '@/lib/store';
+import { openChat, openDialog, useApp } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { Rich } from './text';
 import { Button } from './ui/button';
@@ -24,6 +24,19 @@ export const FixButton = ({ f }: { f: Finding }) => {
   const pr = useApp((s) => s.pr);
   if (!pr || pr.unavailable) return null;
   return <Button title={tr('O Claude propõe a correção; você vê o diff antes de qualquer coisa ir para a PR')} onClick={() => openDialog({ kind: 'fix', finding: f })}><WandSparkles className="icon" />{tr('Corrigir com o Claude')}</Button>;
+};
+
+// Abre a conversa com a pergunta já começada pelo apontamento; o Claude recebe a análise, então o título e o lugar bastam para ele saber qual é.
+export const TalkButton = ({ f }: { f: Finding }) => {
+  const pr = useApp((s) => s.pr);
+  if (!pr || pr.unavailable) return null;
+  const talk = () => {
+    const where = f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : '';
+    useApp.setState((s) => ({ question: tr('Sobre o apontamento "{title}"{where}: ', { title: f.title, where }) + s.question }));
+    openChat();
+    setTimeout(() => document.getElementById('chat-input')?.focus());
+  };
+  return <Button title={tr('Abre a conversa com o Claude sobre este apontamento')} onClick={talk}><MessageCircleQuestionMark className="icon" />{tr('Conversar')}</Button>;
 };
 
 export function FixDialog({ finding }: { finding: Finding }) {
