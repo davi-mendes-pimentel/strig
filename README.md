@@ -1,4 +1,4 @@
-# Strig
+<h1 align="center"><img src="docs/logo.png" alt="Strig" width="280"></h1>
 
 App desktop (Electron, Linux) para fazer code review de pull requests do GitHub e do Bitbucket Cloud. Mostra o diff, comenta, sugere código e envia a revisão; com o Claude, também aponta problemas, classifica o risco e desenha os domínios e fluxos alterados. Não há servidor nem banco de dados; o app fala direto com as APIs do GitHub, do Bitbucket e da Anthropic.
 
