@@ -1631,4 +1631,5 @@ export default {
   "Nenhum repositório desta máquina ainda. Abra um com a pasta do clone para relacionar projetos a ele.": "No repositories on this machine yet. Open one with its clone folder to relate projects to it.",
   "Tirar {dir}": "Remove {dir}",
   "Adicionar projeto": "Add project",
+  "Todos os arquivos foram vistos.": "All files have been viewed.",
 } as Record<string, string>;

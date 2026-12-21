@@ -6,7 +6,7 @@ import type { Chore, FileStatus, Finding, Line, Moved, Side, Thread as ThreadDat
 import { anchorOf, belongs, canAnchor, type Diff, type DiffFile, findingKey, goalName, isCurrent, isSeenRow, isSplit, isViewed, type LineRow, type Mark, rowsOf, seenCount, seenLines, startsOpen, whereIs } from '@/lib/diff';
 import { nf, plural, same } from '@/lib/format';
 import { useTodos } from '@/lib/queries';
-import { composerIn, goTo, patchUi, reveal, setSeen, setViewed, toggleSeen, useApp, useReview } from '@/lib/store';
+import { composerIn, goTo, markViewed, patchUi, reveal, setSeen, toggleSeen, useApp, useReview } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { CodeText } from '../text';
 import { Chip } from '../ui/badge';
@@ -184,7 +184,7 @@ export const FileSection = memo(function FileSection({ diff, file, threads }: { 
         {file.omitted && <Chip title={tr('O Claude não recebe o diff deste arquivo')}>{tr('Fora da análise:')}{' '}{file.omitted}</Chip>}
         <span className="plus">+{nf.format(file.additions)}</span><span className="minus">−{nf.format(file.deletions)}</span>
         {done > 0 && !viewed && !diff.range && <Chip className="seen-count" title={tr('Linhas alteradas que você já marcou como vistas')}><Eye className="icon" />{nf.format(done)}{' '}{tr('de')}{' '}{nf.format(total)}</Chip>}
-        <label className="viewed"><input type="checkbox" checked={viewed} onChange={(e) => setViewed(file, e.target.checked)} />{tr('Visto')}</label>
+        <label className="viewed"><input type="checkbox" checked={viewed} onChange={(e) => markViewed(file, e.target.checked)} />{tr('Visto')}</label>
       </header>
       {/* reserva espaço até o arquivo ser desenhado */}
       <div className="file-body" style={open && !rendered ? { minHeight: lines * 21 } : undefined}>{open && rendered && <FileBody diff={diff} file={file} threads={threads} />}</div>

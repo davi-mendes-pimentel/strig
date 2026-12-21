@@ -347,12 +347,18 @@ export function step(delta: number) {
 export function toggleViewed() {
   const { symbol, range } = get();
   if (symbol?.picked && !range) return setSeen(symbol.picked, true); // com um trecho selecionado, é ele
-  const list = ordered(), i = list.findIndex((f) => f.key === currentKey()), file = list[i];
-  if (!file) return;
-  const on = !isViewed(file, get().work.viewed);
+  const file = ordered().find((f) => f.key === currentKey());
+  if (file) markViewed(file, !isViewed(file, get().work.viewed), true);
+}
+// Marcar como visto leva ao próximo não visto, como no Bitbucket: pela tecla v sempre; pela caixa, no modo um por vez.
+// Depois do último, volta aos que ficaram para trás.
+export function markViewed(file: DiffFile, on: boolean, jump = get().single) {
   flushSync(() => setViewed(file, on));
-  const next = on && list.slice(i + 1).find((f) => !isViewed(f, get().work.viewed));
+  if (!on || !jump) return;
+  const list = ordered(), i = list.findIndex((f) => f.key === file.key);
+  const next = [...list.slice(i + 1), ...list.slice(0, i)].find((f) => !isViewed(f, get().work.viewed));
   if (next) goToFile(next);
+  else toast(tr('Todos os arquivos foram vistos.'));
 }
 
 // ---------- Comentários de linha ----------
