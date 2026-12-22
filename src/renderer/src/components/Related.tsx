@@ -68,6 +68,7 @@ export function RelatedDialog() {
     <Dialog id="related-dialog" className="w-[min(720px,94vw)]" title={<><FolderGit2 className="icon" /> {tr('Projetos relacionados')}</>} onClose={() => openDialog(null)}>
       <p className="muted">{tr('Com "Consultar o repositório" ligado, o Claude também lê estes projetos. A lista vale para todo o repositório; as branches valem só para esta PR e ficam salvas com ela.')}</p>
       {!list ? null : mine ? <RelatedRepo repo={mine.repo} dirs={mine.dirs} pr={pr} /> : <p className="muted">{tr('Informe a pasta do clone deste repositório para relacionar projetos a ele.')}</p>}
+      <div className="row end"><Button variant="primary" onClick={() => openDialog(null)}>{tr('Fechar')}</Button></div>
     </Dialog>
   );
 }
