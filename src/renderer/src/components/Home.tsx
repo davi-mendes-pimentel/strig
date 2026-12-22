@@ -9,17 +9,19 @@ import { toast } from '@/lib/toast';
 import { Banner, Empty } from './text';
 import { Chip } from './ui/badge';
 import { Button } from './ui/button';
+import { PickBar, PickBox } from './Group';
 import { tr } from '../../../shared/i18n.ts';
 
 function PrCard({ own, ...p }: PrItem & { own?: boolean }) {
   const Icon = STATUS[p.draft ? 'draft' : 'open'][0], { icon: Step, label, cls } = progressOf(p);
   return (
+    <div className="pr-pick"><PickBox item={{ repo: p.repo, number: p.number }} title={`${repoName(p.repo)} #${p.number}`} />
     <button className="card pr-card" onClick={() => openItem(target(p))}>
       <Icon className={`icon ${p.draft ? 'muted' : 'ok'}`} />
       <span><strong>{p.title}</strong><span className="muted">{repoName(p.repo)} #{p.number} · {p.author}{' '}{tr('· atualizada')}{' '}{ago(p.updated)}</span></span>
       {!own && <Chip className={cls === 'muted' ? '' : cls}><Step className="icon" />{label}</Chip>}
       {p.reviewed && (p.outdated ? <Chip className="medium"><GitCommitHorizontal className="icon" />{tr('Commits novos')}</Chip> : <Chip><Sparkles className="icon" />{tr('Analisada')}</Chip>)}
-    </button>
+    </button></div>
   );
 }
 const List = ({ title, group, none, own }: { title: string; group: PrGroup; none: string; own?: boolean }) => (
@@ -41,6 +43,7 @@ export function Home() {
       )}
       <div id="home-lists">
         {home && <>
+          <PickBar />
           {home.notes.map((n) => <Banner text key={n} icon={CircleAlert} info>{n}</Banner>)}
           <List title={tr('Aguardando sua revisão')} group={home.toReview} none={tr('Tudo em dia: nenhuma PR aguarda sua revisão.')} />
           {home.done.total > 0 && <List title={tr('Revisadas por você')} group={home.done} none="" />}

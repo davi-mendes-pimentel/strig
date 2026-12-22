@@ -1,4 +1,4 @@
-import { Archive, BookMarked, CircleCheck, ChevronRight, FilePen, Folder, FolderPlus, GitBranch, GitCommitHorizontal, History, House, Inbox, Keyboard, Laptop, ListTodo, Lock, type LucideIcon, Moon, RefreshCw, Search, Settings, Sparkles, StickyNote, Sun, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { Archive, BookMarked, Boxes, CircleCheck, ChevronRight, FilePen, Folder, FolderPlus, GitBranch, GitCommitHorizontal, History, House, Inbox, Keyboard, Laptop, ListTodo, Lock, type LucideIcon, Moon, RefreshCw, Search, Settings, Sparkles, StickyNote, Sun, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, type ReactNode, use, useState } from 'react';
 import { PLACES, place } from '../../../shared/repo.ts';
@@ -6,7 +6,8 @@ import type { LocalRepo, PrGroup, PrItem, RepoItem, SavedItem, Target } from '..
 import { api } from '@/lib/api';
 import { ago, errorText, plural, progressOf, same, STATUS, target } from '@/lib/format';
 import { isPrUrl, qc, refreshLists, repoName, useHome, useLocal, useSaved, useSettings, useTodos } from '@/lib/queries';
-import { goHome, openDialog, openItem, useApp } from '@/lib/store';
+import { goHome, openDialog, openGroup, openItem, useApp } from '@/lib/store';
+import { useGroups } from './Group';
 import { report, toast } from '@/lib/toast';
 import { useDark } from './Mermaid';
 import { toggleTheme } from './Settings';
@@ -111,12 +112,13 @@ async function removeSaved(item: Target) {
   await qc.invalidateQueries({ queryKey: ['saved'] });
 }
 function Saved({ list }: { list: SavedItem[] }) {
-  const q = use(Query);
+  const q = use(Query), groups = (useGroups() ?? []).filter((g) => matches(q, ...g.items.map((i) => `${i.repo} ${i.title}`)));
   const items = list.map(savedItem);
   return (
-    <Section id="saved" icon={History} title={tr('Análises salvas')} count={list.length} hits={hitsIn(q, items)} startsOpen={false}>
+    <Section id="saved" icon={History} title={tr('Análises salvas')} count={list.length + groups.length} hits={hitsIn(q, items) + groups.length} startsOpen={false}>
+      {groups.map((g) => <button key={g.id} className="nav-item" title={g.items.map((i) => `${repoName(i.repo)}: ${i.title}`).join('\n')} onClick={() => openGroup(g)}><Boxes className="icon" /><span className="nav-text"><span className="nav-title">{tr('Grupo de {n} PRs', { n: g.items.length })}</span><span className="nav-sub">{[...new Set(g.items.map((i) => repoName(i.repo)))].join(', ')} · {ago(g.date)}</span></span></button>)}
       {items.length ? items.filter((i) => matches(q, i.title, i.sub)).map((i) => <div className="nav-row" key={JSON.stringify(i.item)}><NavItem {...i} /><IconButton label={tr('Excluir análise salva')} className="reveal" onClick={() => removeSaved(i.item)}><Trash2 className="icon" /></IconButton></div>)
-        : <Note>{tr('As análises que você fizer aparecem aqui.')}</Note>}
+        : !groups.length && <Note>{tr('As análises que você fizer aparecem aqui.')}</Note>}
     </Section>
   );
 }

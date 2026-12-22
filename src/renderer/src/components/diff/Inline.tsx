@@ -102,7 +102,7 @@ export function FindingNote({ f, diff, file }: { f: Finding; diff: Diff; file: D
   return (
     <div className={`note finding ${f.severity}`}>
       <div className="comment-head">
-        <Icon className="icon" /><strong><Rich text={f.title} /></strong>{kind && <Chip>{[kind.name, f.label].filter(Boolean).join(': ')}</Chip>}{f.isNew && <Chip className="info">{tr('Novo')}</Chip>}<Tag className={f.severity}>{LABELS.severity[f.severity]}</Tag><span className="spacer" />
+        <Icon className="icon" /><strong><Rich text={f.title} /></strong>{kind && <Chip>{[kind.name, f.label].filter(Boolean).join(': ')}</Chip>}{f.isNew && <Chip className="info">{tr('Novo')}</Chip>}{f.group && <Chip className="info" title={tr('Veio de uma análise em grupo')}>{tr('Em grupo')}</Chip>}<Tag className={f.severity}>{LABELS.severity[f.severity]}</Tag><span className="spacer" />
         <IconButton label={tr('Dispensar este problema')} onClick={() => openDialog({ kind: 'dismiss', finding: f })}><X className="icon" /></IconButton>
       </div>
       <p><Rich text={f.detail} /></p><p><strong>{tr('Sugestão:')}{' '}</strong><Rich text={f.suggestion} /></p>

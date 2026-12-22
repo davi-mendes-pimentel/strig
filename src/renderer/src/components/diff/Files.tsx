@@ -6,7 +6,7 @@ import type { Chore, Draft, FileStatus, Finding, Thread } from '../../../../shar
 import { belongs, type Diff, type DiffFile, type DiffView, findingKey, type Group, groupsOf, type Hit, isViewed, type Order, orderedFiles, orderOf, type Range, searchDiff, type SymbolHit } from '@/lib/diff';
 import { ago, LABELS, plural } from '@/lib/format';
 import { useDiscussion } from '@/lib/queries';
-import { currentKey, goToFile, rangeValue, setBlank, setOrder, setRange, setDiffView, startComment, toggleSingle, toggleTree, useApp, useDiff, useReview } from '@/lib/store';
+import { currentKey, goToFile, rangeValue, setBlank, setOrder, setRange, setDiffView, startComment, toggleSingle, toggleTree, useApp, useDiff, useFindings, useReview } from '@/lib/store';
 import { inspectClick } from '@/lib/inspect';
 import { Banner, Chevron, CommitList, Empty, markFound, Rich } from '../text';
 import { Count } from '../ui/badge';
@@ -97,8 +97,8 @@ function Tree({ groups, order, diff, threads }: { groups: Group[]; order: Order;
     setAt(next);
     jump(found.hits[next], size);
   };
-  const review = useReview(), drafts = useApp((s) => s.work.drafts), dismissed = useApp((s) => s.work.dismissed);
-  const data: TreeData = { q: filter.trim().toLowerCase(), diff, findings: (review?.findings ?? []).filter((f) => !dismissed.includes(findingKey(f))), chores: review?.chores ?? [], talks: [...threads.filter((t) => !t.resolved), ...drafts] };
+  const review = useReview(), findings = useFindings(), drafts = useApp((s) => s.work.drafts), dismissed = useApp((s) => s.work.dismissed);
+  const data: TreeData = { q: filter.trim().toLowerCase(), diff, findings: findings.filter((f) => !dismissed.includes(findingKey(f))), chores: review?.chores ?? [], talks: [...threads.filter((t) => !t.resolved), ...drafts] };
   return (
     <aside id="tree-pane" aria-label={tr('Arquivos alterados')}>
       <div className="search"><Search className="icon" /><Input id="tree-filter" className="w-full pl-[31px]" type="search" aria-label={tr('Buscar arquivos, símbolos e texto na PR')} placeholder={tr('Buscar na PR')} title={tr('Arquivos, símbolos e texto nas linhas do diff (Ctrl+F). Enter vai à próxima ocorrência; Shift+Enter, à anterior')} spellCheck={false} value={filter} onChange={(e) => useApp.setState({ search: e.target.value })} onKeyDown={(e) => {

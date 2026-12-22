@@ -504,3 +504,10 @@ tr.breach > td:first-child { box-shadow: inset 4px 0 var(--red-line); }
 .related-refs { flex-wrap: wrap; gap: 6px; }
 .related-refs .chip button { padding: 0; }
 .chip.gone { text-decoration: line-through; opacity: 0.7; }
+.pr-pick { display: flex; align-items: center; gap: 8px; }
+.pr-pick > .card { flex: 1; min-width: 0; }
+.pick { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+#pick-bar { position: sticky; top: 0; z-index: 5; gap: 10px; margin-bottom: 14px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.08); }
+#group h1 .icon, .group-pr h2 .icon { vertical-align: -2px; }
+.group-pr { margin-top: 18px; }
+#group > section { margin-top: 18px; }

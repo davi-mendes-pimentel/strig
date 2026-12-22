@@ -1,8 +1,9 @@
 // O que está aberto na tela e as ações sobre isso. Dados do motor ficam em queries.ts.
 import { flushSync } from 'react-dom';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { linesAt, parsePatch, isFront } from '../../../shared/patch.ts';
-import type { Check, Draft, Finding, Inspection, Loc, Pr, PrState, ProgressStep, Quote, Review, SavedReview, Side, Target, Todo } from '../../../shared/types.ts';
+import type { Check, Draft, Finding, Group, Inspection, Loc, Pr, PrState, ProgressStep, Quote, Review, SavedReview, Side, Target, Todo } from '../../../shared/types.ts';
 import { api } from './api';
 import { belongs, buildDiff, type Diff, type DiffFile, type DiffView, groupsOf, isViewed, type Order, orderedFiles, orderOf, ownLines, partWith, type Picked, type Range, seenCount, seenLines, whereIs, withSeen, withViewed } from './diff';
 import { errorText, same, target } from './format';
@@ -35,7 +36,9 @@ const EMPTY_WORK: PrState = { drafts: [], viewed: {}, dismissed: [], body: '' };
 const pref = (key: string, fallback: string) => localStorage.getItem(key) ?? fallback;
 
 interface State {
-  view: 'home' | 'loading' | 'clone' | 'pr';
+  view: 'home' | 'loading' | 'clone' | 'pr' | 'group';
+  group: Group | null; // a análise em grupo aberta
+  picked: Target[]; // PRs escolhidas no Início para a análise em grupo
   clone: { repo: string; item: string | Target } | null;
   serial: number; // muda a cada abertura
   navOpen: boolean;
@@ -82,7 +85,7 @@ const NO_PR = {
 } satisfies Partial<State>;
 
 export const useApp = create<State>(() => ({
-  view: 'home', clone: null, serial: 0, navOpen: pref('nav', 'open') !== 'closed', dialog: null, ...NO_PR, tab: 'files',
+  view: 'home', group: null, picked: [], clone: null, serial: 0, navOpen: pref('nav', 'open') !== 'closed', dialog: null, ...NO_PR, tab: 'files',
   model: '', full: true, explore: pref('explore', 'on') !== 'off', running: null, progress: null, panelStep: null,
   order: pref('diff:order', 'folder') as Order, diffView: pref('diff:view', 'unified') as DiffView, blank: pref('diff:blank', 'show') === 'hide', tree: pref('diff:tree', 'shown') !== 'hidden', single: pref('diff:single', 'all') === 'one',
   panel: [],
@@ -92,6 +95,15 @@ const get = useApp.getState, set = useApp.setState;
 export const openDialog = (dialog: Dialog | null) => set({ dialog });
 export const review = () => get().saved?.review ?? null;
 export const useReview = (): Review | null => useApp((s) => s.saved?.review ?? null);
+// Os apontamentos da análise da PR e os das análises em grupo de que ela fez parte (se a PR não mudou desde então).
+const NO_FINDINGS: Finding[] = [];
+export function useFindings(): Finding[] {
+  const own = useReview()?.findings, groups = useApp((s) => s.pr?.groups);
+  return useMemo(() => {
+    const extra = (groups ?? []).filter((g) => !g.stale).flatMap((g) => g.findings);
+    return extra.length ? [...(own ?? []), ...extra] : (own ?? NO_FINDINGS);
+  }, [own, groups]);
+}
 const content = () => document.getElementById('content')!;
 
 // ---------- Menu lateral ----------
@@ -150,6 +162,32 @@ export async function openItem(item: string | Target, keepTab = false) {
   }
 }
 export const reload = () => openItem(target(get().pr!), true);
+
+// ---------- Análise em grupo ----------
+export function openGroup(group: Group) {
+  if (leave()) show('group', { ...NO_PR, group, serial: get().serial + 1 });
+}
+export const togglePick = (item: Target) => set((s) => ({ picked: s.picked.some((p) => same(p, item)) ? s.picked.filter((p) => !same(p, item)) : [...s.picked, item] }));
+export async function analyzeGroup(items: Target[]) {
+  if (get().running) return toast(tr('Já há uma análise em andamento.'), true);
+  set({ running: 'group', progress: null });
+  try {
+    const group = await api.groupAnalyze(items.map(target), modelNow(), exploreNow());
+    qc.invalidateQueries({ queryKey: ['groups'] });
+    set({ picked: [] });
+    if (get().view === 'home' || get().view === 'group') openGroup(group);
+    else toast(tr('A análise em grupo terminou e está em Análises salvas.'));
+  } catch (e) {
+    toast(errorText(e), errorText(e) !== 'Análise cancelada.');
+  } finally {
+    set({ running: null });
+  }
+}
+// Abre a PR de um item do grupo já na linha do apontamento.
+export async function openFromGroup(item: Target, file?: string, line?: number | null) {
+  await openItem(item);
+  if (file && get().pr && same(get().pr!, item)) requestAnimationFrame(() => void goTo(file, line));
+}
 export function goHome() {
   if (leave()) show('home', { ...NO_PR, serial: get().serial + 1 });
 }

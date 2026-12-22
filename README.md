@@ -53,6 +53,7 @@ TypeScript, com React 19, Tailwind e componentes shadcn/ui, compilado pelo elect
 - **Mesclar**: mostra o que ainda está pendente e mescla pelo método que o repositório permite. Se chegaram commits depois da versão que você abriu, o merge é recusado. A branch não é apagada.
 - **Comentários**: passe o mouse sobre uma linha e clique no balão, ou arraste para escolher várias. "Sugerir código" insere um bloco que o autor aplica pelo site do provedor. Os comentários ficam como rascunho na sua máquina até você enviar a revisão.
 - **Problemas do Claude**: aparecem na linha do diff. Cada um pode virar comentário seu ou ser dispensado; nada é publicado sozinho. Se você disser por que dispensou, o Claude leva o motivo em conta nas próximas análises do repositório, e a análise mostra o que ele omitiu por isso.
+- **Análise em grupo**: no Início, marque as PRs (até 8, de um ou mais repositórios) e clique em "Analisar em grupo". O Claude analisa o conjunto num contexto só: como as PRs se encaixam, a ordem de merge e deploy, o risco e os problemas que só aparecem olhando junto (contratos que mudaram de um lado só, migrações fora de ordem, fluxos que cruzam repositórios). O resultado fica numa página própria, em "Análises salvas", e os apontamentos aparecem no diff e na aba Análise de cada PR, marcados "Em grupo", com Conversar e Corrigir. Se a PR mudar depois, eles saem do diff até o grupo ser analisado de novo. Cada repositório precisa de um clone.
 - **Conversar**: cada problema também abre a conversa com o Claude já começada por ele ("Sobre o apontamento …"). Você completa a pergunta; nada é enviado até clicar em Perguntar.
 - **Corrigir com o Claude**: cada problema tem esse botão. O Claude lê o repositório, propõe as trocas e o app mostra o diff, sem tocar no seu clone. Numa PR, "Enviar para a PR" pede confirmação e cria um commit na branch dela com a mensagem que você editou, sem forçar: se alguém enviou commits antes, o servidor recusa. O commit usa a identidade git do seu clone e não é assinado. Uma PR de fork só aceita se o autor permitir edições. Em código local, "Copiar patch" leva o diff para `git apply`.
 - **Commits novos**: o menu marca as PRs que mudaram depois da sua análise, e a PR aberta avisa quando chegam commits. Na aba Código ou Testes, escolha ver só o que mudou desde a sua última revisão ou análise; o que veio da branch de destino por merge ou rebase não aparece. Na aba Análise, "Analisar só o que mudou" envia apenas essas mudanças e a análise anterior, e mostra os problemas novos e os resolvidos.
@@ -192,6 +193,8 @@ Com projetos relacionados configurados e "Consultar o repositório" marcado, o C
 "Propor resolução" envia os trechos em conflito com o código em volta e os títulos dos commits de cada lado; com "Consultar o repositório" marcado, o Claude também pode ler o resto do código.
 
 "Corrigir com o Claude" envia o problema, o título e o diff da PR, e o Claude pode ler o repositório. Ele não escreve nada: quem aplica as trocas é o app, que recusa caminhos fora do repositório.
+
+"Analisar em grupo" envia título, descrição, autor, branches e diff de cada PR escolhida; com "Consultar o repositório" marcado, o Claude também pode ler uma cópia de cada uma, apagada ao terminar.
 
 "Gerar comentário" envia a descrição, o diff e a conversa, sem acesso ao repositório.
 

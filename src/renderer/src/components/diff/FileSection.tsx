@@ -6,7 +6,7 @@ import type { Chore, FileStatus, Finding, Line, Moved, Side, Thread as ThreadDat
 import { anchorOf, belongs, canAnchor, type Diff, type DiffFile, findingKey, goalName, isCurrent, isSeenRow, isSplit, isViewed, type LineRow, type Mark, rowsOf, seenCount, seenLines, startsOpen, whereIs } from '@/lib/diff';
 import { nf, plural, same } from '@/lib/format';
 import { useTodos } from '@/lib/queries';
-import { composerIn, goTo, markViewed, patchUi, reveal, setSeen, toggleSeen, useApp, useReview } from '@/lib/store';
+import { composerIn, goTo, markViewed, patchUi, reveal, setSeen, toggleSeen, useApp, useFindings, useReview } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { CodeText } from '../text';
 import { Chip } from '../ui/badge';
@@ -69,7 +69,7 @@ function FileBody({ diff, file, threads }: { diff: Diff; file: DiffFile; threads
   const drafts = useApp((s) => s.work.drafts), dismissed = useApp((s) => s.work.dismissed), composer = composerIn(diff, file, useApp((s) => s.composers[file.path]));
   const review = useReview(), pr = useApp((s) => s.pr)!, { data: todos = [] } = useTodos();
   const rows = useMemo(() => rowsOf(diff, file, { split, shown, peek, source }), [diff, file, split, shown, peek, source]);
-  const findings = (review?.findings ?? []).filter((f) => f.file === file.path && !dismissed.includes(findingKey(f)) && belongs(diff, file, f.line));
+  const all = useFindings(), findings = all.filter((f) => f.file === file.path && !dismissed.includes(findingKey(f)) && belongs(diff, file, f.line));
   const { range } = diff;
 
   const spots = useMemo(() => todos.flatMap((t) => {

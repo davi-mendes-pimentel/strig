@@ -1,6 +1,6 @@
 // O contrato entre a tela e o motor. A tela só fala com ele por aqui: trocar este transporte (por HTTP, por exemplo) não muda o resto.
 import type {
-  AnalysisResult, Applied, Apps, AppState, BlameCommit, Branches, Changes, Checks, CommitChanges, Conflicts, Decision, Discussion, Domain, Estimate, Explanation, Failure, Home, Impact, InfraFacts, Inspection, Loc, LocalRepo, Log, Measured, MergeInfo, MergeOptions, NeedsClone,
+  AnalysisResult, Group, Applied, Apps, AppState, BlameCommit, Branches, Changes, Checks, CommitChanges, Conflicts, Decision, Discussion, Domain, Estimate, Explanation, Failure, Home, Impact, InfraFacts, Inspection, Loc, LocalRepo, Log, Measured, MergeInfo, MergeOptions, NeedsClone,
   Opened, OpenScreen, PartialReview, Pr, Prep, PrepOpened, PrepScreen, Scenarios, FixProposal, Finding, TestProject, TestRun, Prefs, PrItem, PrState, Question, References, Ref, Research, Resolution, ReviewInput, SavedItem, SecretName, Settings, Sources, Target, Todo, Topic, Usage,
 } from './types.ts';
 
@@ -22,6 +22,9 @@ export interface Calls {
   addRelated(repo: string): boolean;
   removeRelated(repo: string, dir: string): void;
   relatedBranches(repo: string, dir: string): string[];
+  groupAnalyze(items: Target[], model: string, explore: boolean): Group;
+  groups(): Group[];
+  removeGroup(id: string): void;
   load(target: string | Target): Pr | NeedsClone;
   discussion(id: string): Discussion;
   submitReview(id: string, review: ReviewInput): PartialReview | null;
@@ -116,7 +119,7 @@ export type Api = { [K in CallName]: (...args: Parameters<Calls[K]>) => Promise<
 
 // Os nomes em tempo de execução. O tipo obriga a lista a estar completa.
 const NAMES: Record<CallName, true> = {
-  getSettings: true, setSettings: true, home: true, repoPrs: true, branches: true, savedReviews: true, removeReview: true, getDomains: true, setDomains: true, getLessons: true, setLessons: true, addLesson: true, pickClone: true, related: true, addRelated: true, removeRelated: true, relatedBranches: true, load: true,
+  getSettings: true, setSettings: true, home: true, repoPrs: true, branches: true, savedReviews: true, removeReview: true, getDomains: true, setDomains: true, getLessons: true, setLessons: true, addLesson: true, pickClone: true, related: true, addRelated: true, removeRelated: true, relatedBranches: true, groupAnalyze: true, groups: true, removeGroup: true, load: true,
   discussion: true, submitReview: true, comment: true, reply: true, resolve: true, saveState: true, file: true, changes: true, head: true, commit: true, infra: true, apps: true, startApp: true, stopApp: true, appState: true, openScreen: true, measure: true, preps: true, prepStart: true, prepRun: true, prepReply: true, prepUndo: true, prepCancel: true, prepOpen: true, fixFinding: true, cancelFix: true, pushFix: true, testProjects: true, runTests: true, stopTests: true, testRun: true, scenarios: true, findScenarios: true, cancelScenarios: true, getTodos: true, setTodos: true,
   checks: true, checkLog: true, explainCheck: true, mergeInfo: true, merge: true, localList: true, addLocal: true, conflicts: true, resolveConflicts: true, applyConflicts: true, pushConflicts: true, chat: true, chatComment: true, history: true,
   exportKnowledge: true, importKnowledge: true, inspect: true, references: true, readCode: true, explain: true, cancelExplain: true, impact: true, topic: true, leaks: true, research: true,

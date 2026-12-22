@@ -53,6 +53,7 @@ export interface Pr extends Target {
   guides: string[];
   saved: SavedReview | null;
   state: Partial<PrState>;
+  groups?: PrGroupNote[];
   unavailable?: string; // por que só a análise salva está disponível
 }
 export interface NeedsClone { needsClone: string; id?: undefined }
@@ -73,7 +74,15 @@ export interface Finding {
   suggestion: string;
   key?: string;
   isNew?: boolean;
+  group?: string; // id da análise em grupo de onde veio
 }
+// ---------- Análise em grupo ----------
+// Várias PRs, de um ou mais repositórios, analisadas num contexto só. `pr` em cada apontamento é o índice em `items`.
+export interface GroupItem extends Target { title: string; sha: string }
+export interface GroupReview { summary: string; order: string; risk: 'low' | 'medium' | 'high'; findings: (Finding & { pr: number })[] }
+export interface Group { id: string; date: string; items: GroupItem[]; review: GroupReview; usage: Usage }
+// O que uma PR recebe dos grupos de que fez parte: só os apontamentos dela.
+export interface PrGroupNote { id: string; date: string; count: number; summary: string; findings: Finding[]; stale: boolean }
 export interface Part { file: string; start: number | null; end: number | null }
 // Trecho que mudou de forma, mas faz o mesmo que antes.
 export interface Chore extends Part { why: string }

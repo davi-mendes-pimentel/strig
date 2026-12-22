@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import icon from '../../build/icon.png?asset';
 import { analyzeWithClaudeCode, findClaudeCode } from './claude-code.ts';
 import { cleanAnswer, commitResolution, conflictHistory, findConflicts, findUnmerged, report, resolveFiles, resolveTask, writeResolution } from './conflicts.ts';
@@ -20,6 +20,7 @@ import { infraFacts, infraText } from './infra.ts';
 import { createHosts } from './hosts.ts';
 import { identify, listLocal, localMeta } from './local.ts';
 import { dropCopies, withRelated } from './related.ts';
+import { cleanGroup, groupId, groupTask, MAX_GROUP, sameItem } from './group.ts';
 import { cleanLog, describeFiles, needsSource, targetId, toPr } from './pr.ts';
 import { choreShare, fragileShare } from '../shared/patch.ts';
 import { commitUrl, parsePrUrl, place } from '../shared/repo.ts';
@@ -273,10 +274,7 @@ handle('load', async (target) => {
     if (!clone && !saved) return { needsClone: item.repo };
     if (!clone) throw new Error(tr('O clone deste repositório não foi encontrado.'));
     if (!(await readClones())[item.repo.toLowerCase()]) await saveClone(item.repo, clone.dir);
-    const meta = await fetchMeta(ref, clone);
-    const files = await diffPr(clone, meta.base.sha, meta.head.sha, gitAuth(ref.repo), meta.head.from);
-    const from = await mergeBase(clone.dir, meta.base.sha, meta.head.sha);
-    loaded = { ...toPr(ref, meta, files), mergeBase: from, commits: ref.local && ref.local !== 'branch' ? [] : await listCommits(clone.dir, from, meta.head.sha), headRepo: meta.head.repo, skipped: meta.skipped, dir: clone.dir, remote: clone.remote, from: meta.head.from, baseSha: meta.base.sha, guides: await readGuides(clone.dir, meta.base.sha) };
+    loaded = await openTarget(ref, clone);
   } catch (e) {
     if (!saved) throw e;
     // A análise salva continua legível sem internet, sem clone ou depois que a branch sumiu.
@@ -287,7 +285,65 @@ handle('load', async (target) => {
     if (preview && preview.state.id !== loaded.id) stopPreview(); // a prévia é da PR aberta
     if (testing && testing.state.id !== loaded.id) stopTests(); // e os testes também
   }
-  return { ...loaded, guides: Object.keys(loaded.guides), status: loaded.state, state: await store.readState(item), saved: saved && { ...saved, stale: saved.sha !== loaded.sha } };
+  return { ...loaded, guides: Object.keys(loaded.guides), status: loaded.state, state: await store.readState(item), saved: saved && { ...saved, stale: saved.sha !== loaded.sha }, groups: await groupNotes(item, loaded.sha) };
+});
+
+// Metadados, diff e commits de uma PR, branch ou código local, a partir do clone.
+async function openTarget(ref: Target, clone: Clone): Promise<OpenPr> {
+  const meta = await fetchMeta(ref, clone);
+  const files = await diffPr(clone, meta.base.sha, meta.head.sha, gitAuth(ref.repo), meta.head.from);
+  const from = await mergeBase(clone.dir, meta.base.sha, meta.head.sha);
+  return { ...toPr(ref, meta, files), mergeBase: from, commits: ref.local && ref.local !== 'branch' ? [] : await listCommits(clone.dir, from, meta.head.sha), headRepo: meta.head.repo, skipped: meta.skipped, dir: clone.dir, remote: clone.remote, from: meta.head.from, baseSha: meta.base.sha, guides: await readGuides(clone.dir, meta.base.sha) };
+}
+
+// ---------- Análise em grupo ----------
+// Os grupos de que a PR fez parte, com os apontamentos dela. `stale`: a PR mudou desde então.
+async function groupNotes(item: Target, sha?: string) {
+  return (await store.listGroups().catch(() => [])).flatMap((g) => {
+    const i = g.items.findIndex((x) => sameItem(x, item));
+    if (i < 0) return [];
+    const findings = g.review.findings.filter((f) => f.pr === i).map(({ pr: _, ...f }) => ({ ...f, group: g.id }));
+    return [{ id: g.id, date: g.date, count: g.items.length, summary: g.review.summary, findings, stale: !!sha && g.items[i].sha !== sha }];
+  });
+}
+handle('groups', () => store.listGroups());
+handle('removeGroup', (id) => store.removeGroup(id));
+handle('groupAnalyze', async (items, model, explore) => {
+  if (!Array.isArray(items) || items.length < 2 || items.length > MAX_GROUP) throw new Error(tr('Escolha de 2 a {n} PRs.', { n: MAX_GROUP }));
+  const refs = items.map(parseTarget);
+  if (running) throw new Error(tr('Já há uma análise em andamento.'));
+  running = new AbortController();
+  const { signal } = running;
+  let tmp: string | undefined;
+  try {
+    const clones = await readClones();
+    const prs = await Promise.all(refs.map(async (ref) => {
+      const clone = await findClone(ref.repo, clones);
+      if (!clone) throw new Error(tr('O clone de {repo} não foi encontrado. Abra uma PR dele uma vez para informar a pasta.', { repo: ref.repo }));
+      return openTarget(ref, clone);
+    }));
+    if (signal.aborted) throw new Error(tr('Análise cancelada.'));
+    // com acesso ao código, cada PR vai numa cópia própria: a primeira é a pasta atual, as outras entram com --add-dir
+    let roots: string[] | undefined;
+    if (explore && !(await provider()).useApi) {
+      await mkdir(CACHE, { recursive: true, mode: 0o700 });
+      const home = (tmp = await mkdtemp(join(CACHE, 'pr-group-')));
+      roots = await Promise.all(prs.map(async (p, i) => {
+        const root = join(home, `${i + 1}-${basename(p.repo)}`);
+        await snapshot(p.dir, p.sha, root);
+        return root;
+      }));
+    }
+    const groupItems = prs.map(({ repo, number, branch, local, title, sha }) => ({ repo, number, branch, local, title, sha }));
+    const { review, usage } = await askClaude(groupTask(prs, roots), model, { signal, onProgress: (chars, step) => tell('progress', chars, step) });
+    const { plan: _, ...lasting } = usage; // o uso do plano só vale no momento da análise
+    const group = { id: groupId(groupItems), date: new Date().toISOString(), items: groupItems, review: cleanGroup(review, groupItems), usage: lasting };
+    await store.saveGroup(group);
+    return group;
+  } finally {
+    running = undefined;
+    if (tmp) track(rm(tmp, { recursive: true, force: true }));
+  }
 });
 
 // A tela diz em qual PR está: se outra tiver sido carregada nesse meio-tempo, nada é enviado à PR errada.

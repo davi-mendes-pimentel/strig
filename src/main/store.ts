@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import { place } from '../shared/repo.ts';
-import type { Prep, Domain, PrState, Scenarios, ReviewDomain, StoredReview, Target, Todo } from '../shared/types.ts';
+import type { Group, Prep, Domain, PrState, Scenarios, ReviewDomain, StoredReview, Target, Todo } from '../shared/types.ts';
 import type { Failure, Json } from './types.ts';
 import { tr } from '../shared/i18n.ts';
 
@@ -72,6 +72,9 @@ export function cleanTodos(list: unknown): Todo[] {
 // item: { repo, number }, { repo, branch } ou { repo, branch, local }
 const itemKey = ({ repo, number, branch, local }: Target) => `${key(repo)}__${local ? `local-${encodeURIComponent([local, branch].filter(Boolean).join(' '))}` : branch ? `branch-${encodeURIComponent(branch)}` : Number(number)}`;
 
+export const GROUP_ID = /^[0-9a-f]{16}$/;
+const isGroup = (g: Json): g is Group => GROUP_ID.test(g?.id) && !Number.isNaN(Date.parse(g.date)) && Array.isArray(g.items) && g.items.every((i: Json) => typeof i?.repo === 'string' && typeof i.sha === 'string') && typeof g.review?.summary === 'string' && Array.isArray(g.review.findings);
+
 const isReview = (r: Json): r is StoredReview =>
   r?.version === VERSION && typeof r.sha === 'string' && !Number.isNaN(Date.parse(r.date)) && r.usage && typeof r.review?.summary === 'string' &&
   ['domains', 'domain_edges', 'findings', 'flows'].every((k) => Array.isArray(r.review[k])) && r.review.flows.every((f: Json) => Array.isArray(f?.steps) && Array.isArray(f.edges)) && r.review.domains.every((d: Json) => Array.isArray(d?.files)) &&
@@ -94,6 +97,10 @@ export function createStore(dir: string) {
   const archiveFile = (repo: string) => join(dir, 'lessons-archive', `${key(repo)}.json`);
   const reposIn = async (folder: string) => (await readdir(join(dir, folder)).catch(() => [])).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5).replace('~', ':').replace('__', '/'));
 
+  const groupFile = (id: string) => {
+    if (!GROUP_ID.test(id)) throw new Error(tr('Análise em grupo inválida.'));
+    return join(dir, 'groups', `${id}.json`);
+  };
   const todosFile = join(dir, 'todos.json');
   const prepsFile = join(dir, 'preps.json');
 
@@ -180,6 +187,14 @@ export function createStore(dir: string) {
     loadReview,
     listReviews,
     removeReview: (item: Target) => enqueue(() => Promise.all(['', '.gz'].map((end) => rm(reviewFile(item) + end, { force: true })))),
+    saveGroup: (group: Group) => writeJson(groupFile(group.id), group),
+    // Os mais recentes primeiro. Um arquivo ilegível fica de fora, sem impedir os outros.
+    async listGroups(): Promise<Group[]> {
+      const names = (await readdir(join(dir, 'groups')).catch(() => [])).filter((n) => GROUP_ID.test(n.slice(0, -5)) && n.endsWith('.json'));
+      const all = await Promise.all(names.map((n) => readFile(join(dir, 'groups', n), 'utf8').then((t) => JSON.parse(t) as Json, () => null)));
+      return all.filter(isGroup).sort((a, b) => b.date.localeCompare(a.date));
+    },
+    removeGroup: (id: string) => enqueue(() => rm(groupFile(id), { force: true })),
     async readTodos(): Promise<Todo[]> {
       try {
         return cleanTodos(JSON.parse(await readFile(todosFile, 'utf8')));

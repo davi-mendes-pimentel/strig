@@ -16,6 +16,18 @@ export const list = (items: Schema, description?: string): Schema => ({ type: 'a
 export const obj = (properties: Record<string, Schema>): Schema => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const edges = list(obj({ from: str(tr('id de origem')), to: str(tr('id de destino')), label: str(tr('Relação, em poucas palavras; pode ser vazio')) }));
 
+export const FINDING = obj({
+  kind: oneOf('bug', 'security', 'fragile', 'responsive', 'fluid'),
+  label: str(tr('Em security, a CWE mais próxima, como "CWE-79". Em fragile, a causa em até 4 palavras: "específico demais", "complexo demais", "já existe pronto", "caso que não ocorre" ou "abstração sem uso". Em responsive e fluid, o sintoma em até 4 palavras, como "rolagem horizontal" ou "layout que pula". Em bug, vazio')),
+  domain: str(tr('id do domínio')),
+  severity: oneOf('low', 'medium', 'high', 'critical'),
+  file: str(tr('Caminho exato do arquivo')),
+  line: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: tr('Linha na versão nova do arquivo, calculada pelos cabeçalhos @@; null se não se aplica') },
+  end: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: tr('Última linha do trecho, se ele passa de uma; null nos demais casos') },
+  title: str(tr('O problema em uma frase')),
+  detail: str(tr('Cenário concreto em que o problema ocorre e sua consequência')),
+  suggestion: str(tr('Como corrigir')),
+});
 export const SCHEMA = obj({
   summary: str(tr('O que a PR faz e por quê, em 2 a 4 frases')),
   type: oneOf('feature', 'bugfix', 'refactor', 'performance', 'security', 'test', 'docs', 'chore'),
@@ -49,18 +61,7 @@ export const SCHEMA = obj({
     files: list({ type: 'string' }, tr('Caminhos exatos dos arquivos alterados na PR')),
   })),
   domain_edges: edges,
-  findings: list(obj({
-    kind: oneOf('bug', 'security', 'fragile', 'responsive', 'fluid'),
-    label: str(tr('Em security, a CWE mais próxima, como "CWE-79". Em fragile, a causa em até 4 palavras: "específico demais", "complexo demais", "já existe pronto", "caso que não ocorre" ou "abstração sem uso". Em responsive e fluid, o sintoma em até 4 palavras, como "rolagem horizontal" ou "layout que pula". Em bug, vazio')),
-    domain: str(tr('id do domínio')),
-    severity: oneOf('low', 'medium', 'high', 'critical'),
-    file: str(tr('Caminho exato do arquivo')),
-    line: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: tr('Linha na versão nova do arquivo, calculada pelos cabeçalhos @@; null se não se aplica') },
-    end: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: tr('Última linha do trecho, se ele passa de uma; null nos demais casos') },
-    title: str(tr('O problema em uma frase')),
-    detail: str(tr('Cenário concreto em que o problema ocorre e sua consequência')),
-    suggestion: str(tr('Como corrigir')),
-  })),
+  findings: list(FINDING),
   security: obj({
     summary: str(tr('O que a PR muda na segurança do sistema, em 1 a 3 frases; diga claramente se não muda nada')),
     surfaces: list(obj({ area: str(tr('Superfície em até 4 palavras, como "entrada do usuário" ou "autorização"')), note: str(tr('O que a PR faz ali e o que você conferiu, mesmo que esteja certo')) }), tr('Superfícies sensíveis que a PR toca; vazio se nenhuma')),
@@ -228,11 +229,13 @@ export const taskFor = (pr: Promptable, sources?: SourceTexts, root?: string): T
   return { system: root ? system.replace(NO_ACCESS, ACCESS) : system, schema, prompt: buildPrompt(pr, sources), effort: 'high', ...(root && { cwd: root, tools: ['Read', 'Grep', 'Glob'] }) };
 };
 
+export const diffText = (files: PrBase['files']) => files.map((f) => {
+  const head = `### ${f.path} (${f.status}${f.previous ? `, antes ${f.previous}` : ''}, +${f.additions} -${f.deletions})`;
+  return f.omitted ? `${head}\n[diff omitido: ${f.omitted}]` : `${head}\n${f.patch ?? '[apenas renomeado]'}`;
+});
+
 export function buildPrompt(pr: Promptable, sources?: SourceTexts) {
-  const files = pr.files.map((f) => {
-    const head = `### ${f.path} (${f.status}${f.previous ? `, antes ${f.previous}` : ''}, +${f.additions} -${f.deletions})`;
-    return f.omitted ? `${head}\n[diff omitido: ${f.omitted}]` : `${head}\n${f.patch ?? '[apenas renomeado]'}`;
-  });
+  const files = diffText(pr.files);
   const full = Object.entries(sources ?? {}).map(([path, text]) => `### ${path}\n${text ?? tr('[conteúdo indisponível]')}`);
   const sourceSection = full.length ? `\n\n<arquivos>\n${full.join('\n\n')}\n</arquivos>` : '';
   const guides = Object.entries(pr.guides ?? {}).map(([path, text]) => `### ${path}\n${text}`);

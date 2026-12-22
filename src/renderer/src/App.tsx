@@ -14,6 +14,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { SymbolCard } from '@/components/SymbolCard';
 import { Loading } from '@/components/text';
 import { Button, IconButton } from '@/components/ui/button';
+import { GroupView } from '@/components/Group';
 import { tr } from '../../shared/i18n.ts';
 
 const toggleSidebar = () => setSidebar(!useApp.getState().navOpen);
@@ -99,6 +100,7 @@ export function App() {
         {view === 'loading' && <div id="loading" className="page"><Loading text={tr('Preparando o diff…')} /></div>}
         {view === 'clone' && <AskClone />}
         {view === 'pr' && <PrView />}
+        {view === 'group' && <GroupView />}
       </main>
       {view === 'pr' && <Panel />}
     </div>

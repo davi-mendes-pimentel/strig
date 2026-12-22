@@ -14,6 +14,7 @@ import { Banner, Chevron, CommitList, Empty, FileLink, Rich } from './text';
 import { Chip, Tag } from './ui/badge';
 import { Button } from './ui/button';
 import { Select } from './ui/field';
+import { GroupNotes } from './Group';
 import { locale, tr } from '../../../shared/i18n.ts';
 
 // ---------- O que pedir ao Claude ----------
@@ -229,6 +230,7 @@ export function Analysis({ visible }: { visible: boolean }) {
   const saved = useApp((s) => s.saved);
   return <>
     <AnalyzeBar />
+    <GroupNotes />
     {saved ? <Result key={saved.date} saved={saved} visible={visible} /> : <div id="no-review"><Empty icon={Sparkles} text={tr('Analise para ver o risco, os domínios afetados, os problemas e os fluxos que mudaram. Os problemas também aparecem dentro do diff.')} /></div>}
   </>;
 }
