@@ -500,3 +500,7 @@ tr.breach > td:first-child { box-shadow: inset 4px 0 var(--red-line); }
 .prep-reply textarea { width: 100%; }
 }
 .related-repo { padding: 6px 0; }
+.related-dir { padding: 4px 0 10px; }
+.related-refs { flex-wrap: wrap; gap: 6px; }
+.related-refs .chip button { padding: 0; }
+.chip.gone { text-decoration: line-through; opacity: 0.7; }

@@ -1,5 +1,5 @@
 // A PR aberta: cabeçalho, avisos e abas.
-import { CircleAlert, ClipboardList, Copy, ExternalLink, Files as FilesIcon, FlaskConical, GitCommitHorizontal, GitCompareArrows, GitMerge, type LucideIcon, MessageCircleQuestionMark, MessageSquare, Monitor, RefreshCw, Send, Server, ShieldAlert, Sparkles, TabletSmartphone, TriangleAlert, Waypoints } from 'lucide-react';
+import { CircleAlert, ClipboardList, FolderGit2, Copy, ExternalLink, Files as FilesIcon, FlaskConical, GitCommitHorizontal, GitCompareArrows, GitMerge, type LucideIcon, MessageCircleQuestionMark, MessageSquare, Monitor, RefreshCw, Send, Server, ShieldAlert, Sparkles, TabletSmartphone, TriangleAlert, Waypoints } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isTest } from '../../../shared/patch.ts';
 import { api } from '@/lib/api';
@@ -21,6 +21,7 @@ import { Chips, Talk } from './Talk';
 import { Chip, Count } from './ui/badge';
 import { Button, IconButton } from './ui/button';
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
+import { useRelated } from './Related';
 import { tr } from '../../../shared/i18n.ts';
 
 const NAMES: Record<Tab, [LucideIcon, string]> = { analysis: [Sparkles, tr('Análise')], files: [FilesIcon, tr('Código')], tests: [FlaskConical, tr('Testes')], impact: [Waypoints, tr('Impacto')], security: [ShieldAlert, tr('Segurança')], infra: [Server, tr('Infra')], layout: [TabletSmartphone, tr('Responsividade')], screens: [Monitor, tr('Telas')], scenarios: [ClipboardList, tr('Cenários')], talk: [MessageSquare, tr('Conversa')], conflicts: [GitCompareArrows, tr('Conflitos')] };
@@ -36,6 +37,7 @@ function Header() {
         <h1 id="pr-title">{pr.title}{pr.number && <span className="muted"> #{pr.number}</span>}</h1>
         <IconButton id="reload" label={tr('Recarregar')} onClick={reload}><RefreshCw className="icon" /></IconButton>
         {pr.url && <Button asChild variant="icon"><a id="pr-link" href={pr.url} target="_blank" title={tr('Abrir no {host}', { host })} aria-label={tr('Abrir no {host}', { host })}><ExternalLink className="icon" /></a></Button>}
+        {!pr.unavailable && <RelatedButton />}
         {!pr.unavailable && <Button id="open-chat" title={tr('Conversar com o Claude sobre a PR (c)')} onClick={() => openChat()}><MessageCircleQuestionMark className="icon" />{tr('Perguntar')}</Button>}
         {pr.number && pr.status === 'open' && !pr.unavailable && connectedTo(settings, pr.repo) && <Button id="open-merge" run={async () => {
           const info = await api.mergeInfo(pr.id);
@@ -116,4 +118,12 @@ export function PrView() {
       <TabPanel id="conflicts">{() => <Conflicts />}</TabPanel>
     </div>
   );
+}
+
+// Quantos projetos o Claude pode ler com esta PR, e quantas branches foram escolhidas nela.
+function RelatedButton() {
+  const pr = useApp((s) => s.pr)!, chosen = useApp((s) => s.work.related), dirs = useRelated()?.find((r) => r.repo === pr.repo.toLowerCase())?.dirs ?? [];
+  const refs = dirs.reduce((n, d) => n + (chosen?.[d]?.length ?? 0), 0);
+  const label = !dirs.length ? tr('Projetos relacionados: nenhum') : tr('Projetos relacionados: {n}, com {refs} branches escolhidas nesta PR', { n: dirs.length, refs });
+  return <Button id="open-related" title={label} aria-label={label} onClick={() => openDialog({ kind: 'related' })}><FolderGit2 className="icon" />{dirs.length > 0 && <span>{dirs.length}</span>}</Button>;
 }

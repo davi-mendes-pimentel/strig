@@ -32,7 +32,7 @@ export interface ConflictState { key: string; answer: Resolution | null; usage: 
 // Um bloco marcado como visto: as linhas como no patch (com +, − ou espaço) e o número da primeira. Se o texto mudar, deixa de valer.
 export interface SeenBlock { path: string; line: number; patch: string }
 // Rascunhos e marcações da pessoa, guardados no disco por PR.
-export interface PrState { drafts: Draft[]; viewed: Record<string, string>; dismissed: string[]; body: string; seen?: SeenBlock[]; tested?: Record<string, 'passed' | 'failed'>; chat?: Turn[]; conflicts?: ConflictState }
+export interface PrState { drafts: Draft[]; viewed: Record<string, string>; dismissed: string[]; body: string; seen?: SeenBlock[]; tested?: Record<string, 'passed' | 'failed'>; chat?: Turn[]; conflicts?: ConflictState; related?: Record<string, string[]> } // related: branches escolhidas por pasta de projeto relacionado
 
 export interface Pr extends Target {
   id: string;

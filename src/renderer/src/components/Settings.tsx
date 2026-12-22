@@ -1,4 +1,4 @@
-import { CircleCheck, Download, FolderPlus, Pencil, Sparkles, TextSearch, Trash2, Upload } from 'lucide-react';
+import { CircleCheck, Download, Pencil, Sparkles, TextSearch, Trash2, Upload } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import type { SecretName, ServerInfo, Settings as Values, Sources, Theme } from '../../../shared/types.ts';
@@ -8,7 +8,8 @@ import { qc, refreshLists, usePrefs, useSettings } from '@/lib/queries';
 import { openDialog, reloadPrData } from '@/lib/store';
 import { report, toast } from '@/lib/toast';
 import { Banner } from './text';
-import { Button, IconButton } from './ui/button';
+import { Button } from './ui/button';
+import { RelatedRepo, useRelated } from './Related';
 import { Dialog } from './ui/dialog';
 import { Input, Select, Textarea } from './ui/field';
 import { type Lang, lang, tr } from '../../../shared/i18n.ts';
@@ -114,18 +115,11 @@ function SettingsForm({ s, theme }: { s: Values; theme: Theme }) {
 
 // ---------- Projetos relacionados ----------
 function Related() {
-  const { data } = useQuery({ queryKey: ['related'], queryFn: () => api.related(), meta: { toast: true }, staleTime: 0 });
-  const refresh = () => qc.invalidateQueries({ queryKey: ['related'] });
+  const data = useRelated();
   return <>
-    <p className="muted">{tr('Com "Consultar o repositório" ligado, o Claude também lê estes projetos ao analisar, conversar, corrigir, resolver conflitos e montar cenários; por exemplo, o frontend que consome uma API. Vai uma cópia do último commit de cada um: alterações não commitadas, arquivos fora do git e arquivos de segredo (.env, chaves) não vão.')}</p>
+    <p className="muted">{tr('Com "Consultar o repositório" ligado, o Claude também lê estes projetos ao analisar, conversar, corrigir, resolver conflitos e montar cenários; por exemplo, o frontend que consome uma API. Vai uma cópia da versão atual de cada um, ou das branches escolhidas em cada PR (botão de projetos no cabeçalho da PR): alterações não commitadas, arquivos fora do git e arquivos de segredo (.env, chaves) não vão.')}</p>
     {data && !data.length && <p className="muted">{tr('Nenhum repositório desta máquina ainda. Abra um com a pasta do clone para relacionar projetos a ele.')}</p>}
-    <div id="related">{data?.map(({ repo, dirs }) => (
-      <div key={repo} className="stack related-repo">
-        <strong>{repo}</strong>
-        {dirs.map((dir) => <div key={dir} className="server-row"><code>{dir}</code><span className="spacer" /><IconButton label={tr('Tirar {dir}', { dir })} onClick={() => api.removeRelated(repo, dir).then(refresh, report)}><Trash2 className="icon" /></IconButton></div>)}
-        <div className="row"><Button size="sm" run={async () => void ((await api.addRelated(repo)) && refresh())}><FolderPlus className="icon" />{tr('Adicionar projeto')}</Button></div>
-      </div>
-    ))}</div>
+    <div id="related">{data?.map(({ repo, dirs }) => <RelatedRepo key={repo} repo={repo} dirs={dirs} />)}</div>
   </>;
 }
 

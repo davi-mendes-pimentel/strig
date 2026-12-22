@@ -18,6 +18,7 @@ import { Chip } from './ui/badge';
 import { Button, IconButton } from './ui/button';
 import { Dialog } from './ui/dialog';
 import { Input, Select, Textarea } from './ui/field';
+import { RelatedDialog } from './Related';
 import { tr } from '../../../shared/i18n.ts';
 
 const close = () => openDialog(null);
@@ -26,6 +27,7 @@ export function Dialogs() {
   const dialog = useApp((s) => s.dialog);
   switch (dialog?.kind) {
     case 'settings': return <Settings />;
+    case 'related': return <RelatedDialog />;
     case 'help': return <Help />;
     case 'review': return <SendReview />;
     case 'domains': return <DomainMap />;

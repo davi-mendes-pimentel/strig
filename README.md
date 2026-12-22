@@ -86,7 +86,7 @@ O app baixa para o clone os commits da PR que faltarem, com as suas credenciais 
 
 ### Projetos relacionados
 
-Em Configurações, cada repositório pode ter projetos relacionados: outras pastas git desta máquina, como o frontend que consome uma API ou uma biblioteca interna. Com "Consultar o repositório" marcado, o Claude também lê esses projetos ao analisar, conversar, corrigir, resolver conflitos e montar cenários, para achar quem usa o que a PR muda. Ele lê uma cópia do último commit de cada projeto, feita em `~/.cache/strig` e apagada ao fechar o app. Alterações não commitadas, arquivos fora do git e arquivos que costumam guardar segredos (`.env`, chaves) ficam de fora. O Claude Code só tem permissão para ler essas cópias e a da PR. Cada repositório aceita até 10 projetos.
+Em Configurações, cada repositório pode ter projetos relacionados: outras pastas git desta máquina, como o frontend que consome uma API ou uma biblioteca interna. Com "Consultar o repositório" marcado, o Claude também lê esses projetos ao analisar, conversar, corrigir, resolver conflitos e montar cenários, para achar quem usa o que a PR muda. Ele lê uma cópia da versão atual de cada projeto, feita em `~/.cache/strig` e apagada ao fechar o app. Em cada PR, o botão de projetos no cabeçalho permite escolher até 5 branches (locais ou remotas) de cada projeto para o Claude ler no lugar da versão atual, por exemplo a branch do frontend que acompanha a PR do backend. A escolha fica salva com a PR: outra PR do mesmo repositório começa sem nenhuma. Uma branch que deixar de existir fica de fora; se todas sumirem, volta a valer a versão atual. Alterações não commitadas, arquivos fora do git e arquivos que costumam guardar segredos (`.env`, chaves) ficam de fora. O Claude Code só tem permissão para ler essas cópias e a da PR. Cada repositório aceita até 10 projetos.
 
 ## Telas
 
@@ -187,7 +187,7 @@ O app também envia `CLAUDE.md`, `.claude/CLAUDE.md` e `AGENTS.md` como texto, l
 
 ## O que sai da sua máquina
 
-Com projetos relacionados configurados e "Consultar o repositório" marcado, o Claude também pode ler o último commit desses projetos, sem os arquivos de segredo.
+Com projetos relacionados configurados e "Consultar o repositório" marcado, o Claude também pode ler a versão atual desses projetos, ou as branches escolhidas na PR, sem os arquivos de segredo.
 
 "Propor resolução" envia os trechos em conflito com o código em volta e os títulos dos commits de cada lado; com "Consultar o repositório" marcado, o Claude também pode ler o resto do código.
 

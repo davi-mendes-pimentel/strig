@@ -21,6 +21,7 @@ export interface Calls {
   related(): { repo: string; dirs: string[] }[];
   addRelated(repo: string): boolean;
   removeRelated(repo: string, dir: string): void;
+  relatedBranches(repo: string, dir: string): string[];
   load(target: string | Target): Pr | NeedsClone;
   discussion(id: string): Discussion;
   submitReview(id: string, review: ReviewInput): PartialReview | null;
@@ -115,7 +116,7 @@ export type Api = { [K in CallName]: (...args: Parameters<Calls[K]>) => Promise<
 
 // Os nomes em tempo de execução. O tipo obriga a lista a estar completa.
 const NAMES: Record<CallName, true> = {
-  getSettings: true, setSettings: true, home: true, repoPrs: true, branches: true, savedReviews: true, removeReview: true, getDomains: true, setDomains: true, getLessons: true, setLessons: true, addLesson: true, pickClone: true, related: true, addRelated: true, removeRelated: true, load: true,
+  getSettings: true, setSettings: true, home: true, repoPrs: true, branches: true, savedReviews: true, removeReview: true, getDomains: true, setDomains: true, getLessons: true, setLessons: true, addLesson: true, pickClone: true, related: true, addRelated: true, removeRelated: true, relatedBranches: true, load: true,
   discussion: true, submitReview: true, comment: true, reply: true, resolve: true, saveState: true, file: true, changes: true, head: true, commit: true, infra: true, apps: true, startApp: true, stopApp: true, appState: true, openScreen: true, measure: true, preps: true, prepStart: true, prepRun: true, prepReply: true, prepUndo: true, prepCancel: true, prepOpen: true, fixFinding: true, cancelFix: true, pushFix: true, testProjects: true, runTests: true, stopTests: true, testRun: true, scenarios: true, findScenarios: true, cancelScenarios: true, getTodos: true, setTodos: true,
   checks: true, checkLog: true, explainCheck: true, mergeInfo: true, merge: true, localList: true, addLocal: true, conflicts: true, resolveConflicts: true, applyConflicts: true, pushConflicts: true, chat: true, chatComment: true, history: true,
   exportKnowledge: true, importKnowledge: true, inspect: true, references: true, readCode: true, explain: true, cancelExplain: true, impact: true, topic: true, leaks: true, research: true,
