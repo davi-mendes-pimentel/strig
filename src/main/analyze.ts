@@ -4,6 +4,7 @@ import { lang, tr } from '../shared/i18n.ts';
 
 // US$ por milhão de tokens [entrada, saída]
 export const MODELS: Record<string, { label: string; price: [input: number, output: number] }> = {
+  'claude-opus-5-6': { label: tr('Claude Opus 5.6'), price: [4, 20] },
   'claude-opus-5-5': { label: tr('Claude Opus 5.5'), price: [4, 20] },
   'claude-sonnet-5-5': { label: tr('Claude Sonnet 5.5'), price: [2, 10] },
 };
@@ -282,6 +283,8 @@ export async function analyze(task: Task, model: string, apiKey: string | undefi
 
   if (msg.stop_reason === 'refusal') throw new Error(tr('O modelo recusou analisar esta PR.'));
   if (msg.stop_reason === 'max_tokens') throw new Error(tr('A análise excedeu o limite de saída. Tente uma PR menor.'));
+  // O texto pode ser JSON válido e ainda assim fora do esquema.
+  if (String(msg.stop_reason) === 'schema_enforcement_failed') throw new Error(tr('O modelo devolveu uma resposta incompleta. Tente novamente.'));
   // Após um fallback, só o texto posterior ao último bloco de troca é da resposta final.
   const last = msg.content.findLastIndex((b) => b.type === 'fallback');
   const text = msg.content.slice(last + 1).filter((b) => b.type === 'text').map((b) => b.text).join('');

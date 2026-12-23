@@ -286,6 +286,7 @@ export default {
   "{prompt}\n\nIdentifique a abordagem usada no alvo.": "{prompt}\n\nIdentify the approach used in the target.",
   "Tema: {topic}": "Topic: {topic}",
   "Informe o token do GitHub ou do Bitbucket em Configurações.": "Enter the GitHub or Bitbucket token in Settings.",
+  "Claude Opus 5.6": "Claude Opus 5.6",
   "Claude Opus 5.5": "Claude Opus 5.5",
   "Claude Sonnet 5.5": "Claude Sonnet 5.5",
   "id de origem": "source id",
