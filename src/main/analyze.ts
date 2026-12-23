@@ -6,6 +6,7 @@ import { lang, tr } from '../shared/i18n.ts';
 export const MODELS: Record<string, { label: string; price: [input: number, output: number] }> = {
   'claude-opus-5-6': { label: tr('Claude Opus 5.6'), price: [4, 20] },
   'claude-opus-5-5': { label: tr('Claude Opus 5.5'), price: [4, 20] },
+  'claude-sonnet-5-6': { label: tr('Claude Sonnet 5.6'), price: [2, 10] },
   'claude-sonnet-5-5': { label: tr('Claude Sonnet 5.5'), price: [2, 10] },
 };
 const MAX_OUTPUT = 64_000;

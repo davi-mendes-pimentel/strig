@@ -540,7 +540,7 @@ async function compactLessons(repo: string) {
   if (!old.length || compacting.has(id) || !win) return;
   const mine = new AbortController();
   compacting.set(id, mine);
-  const { review } = await askClaude(compactTask(old), 'claude-sonnet-5-5', { signal: mine.signal, onProgress: () => {} });
+  const { review } = await askClaude(compactTask(old), 'claude-sonnet-5-6', { signal: mine.signal, onProgress: () => {} });
   const merged = checkCompacted(old, review);
   if (await store.replaceLessons(repo, old, merged)) tell('compacted', repo, old.length, merged.length);
   compacting.delete(id);

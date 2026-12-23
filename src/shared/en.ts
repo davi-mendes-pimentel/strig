@@ -288,6 +288,7 @@ export default {
   "Informe o token do GitHub ou do Bitbucket em Configurações.": "Enter the GitHub or Bitbucket token in Settings.",
   "Claude Opus 5.6": "Claude Opus 5.6",
   "Claude Opus 5.5": "Claude Opus 5.5",
+  "Claude Sonnet 5.6": "Claude Sonnet 5.6",
   "Claude Sonnet 5.5": "Claude Sonnet 5.5",
   "id de origem": "source id",
   "id de destino": "target id",
