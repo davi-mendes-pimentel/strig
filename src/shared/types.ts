@@ -91,7 +91,7 @@ export interface Goal { id: string; title: string; problem: string; type: string
 export interface Domain { name: string; description: string }
 export interface ReviewDomain { id: string; name: string; responsibility: string; touched: boolean; attention: Level; changes: string; attention_reason: string; files: string[] }
 export interface Edge { from: string; to: string; label: string }
-export interface Flow { name: string; description: string; steps: { id: string; label: string; kind: string; change: string; file?: string; line?: number | null }[]; edges: Edge[] }
+export interface Flow { name: string; description: string; steps: { id: string; label: string; kind: string; change: string; file?: string; line?: number | null }[]; edges: Edge[]; formulas?: { name: string; tex: string; before: string; meaning: string; step: string }[] }
 export interface Screen { name: string; route: string; clicks: string[]; look: string; files: string[] }
 // `screen` é o nome de uma das telas; `width`, a largura em que conferir.
 export interface LayoutReview { responsive: string; fluid: string; checks: { screen: string; width: number; look: string }[] }

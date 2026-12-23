@@ -9,6 +9,7 @@ import { errorText, LABELS, nf, plural, tokens, usd } from '@/lib/format';
 import { prKey, useDomains, useLessons, useSettings } from '@/lib/queries';
 import { analyze, openDialog, setExplore, setRange, showGoal, showTab, useApp } from '@/lib/store';
 import { FindingCard, ofKind, Snippet } from './Evidence';
+import { Formula } from './Formula';
 import { Mermaid } from './Mermaid';
 import { Banner, Chevron, CommitList, Empty, FileLink, Rich } from './text';
 import { Chip, Tag } from './ui/badge';
@@ -140,6 +141,7 @@ const CHANGE: Record<string, string> = { added: tr('Adicionado'), modified: tr('
 function FlowCard({ f, source, visible }: { f: Flow; source: string; visible: boolean }) {
   const [at, setAt] = useState<number>();
   const s = at === undefined ? undefined : f.steps[at];
+  const formulas = (f.formulas ?? []).filter((x) => !s || x.step === s.id);
   const links = (name: string, side: 'from' | 'to', other: 'from' | 'to') => {
     const found = f.edges.filter((e) => e[side] === s!.id).map((e) => ({ i: f.steps.findIndex((x) => x.id === e[other]), label: e.label })).filter((e) => e.i >= 0);
     return found.length > 0 && <p><span className="muted">{name} </span>{found.map((e, n) => <Fragment key={n}>{n > 0 && ', '}<Button variant="link" onClick={() => setAt(e.i)}>{f.steps[e.i].label}</Button>{e.label && <span className="muted"> ({e.label})</span>}</Fragment>)}</p>;
@@ -148,11 +150,22 @@ function FlowCard({ f, source, visible }: { f: Flow; source: string; visible: bo
     <article className="card"><h3><Rich text={f.name} /></h3><p><Rich text={f.description} /></p>
       <Mermaid label={tr('Fluxo {name}', { name: f.name })} source={source} visible={visible} selected={at} onNode={(i) => setAt(i === at ? undefined : i)}>
         <div className="step" aria-live="polite">
-          {!s ? <p className="muted">{tr('Escolha um passo para ver o código dele. Arraste para mover e use Ctrl com a roda do mouse para aproximar.')}</p> : <>
+          {!s ? <p className="muted">{f.formulas?.length ? tr('Escolha um passo para ver o código dele; ƒ marca os que têm fórmula. Arraste para mover e use Ctrl com a roda do mouse para aproximar.') : tr('Escolha um passo para ver o código dele. Arraste para mover e use Ctrl com a roda do mouse para aproximar.')}</p> : <>
             <div className="comment-head"><strong>{s.label}</strong><Tag className={s.change}>{CHANGE[s.change] ?? s.change}</Tag></div>
             {links(tr('Vem de'), 'to', 'from')}{links(tr('Segue para'), 'from', 'to')}
             {s.file ? <><FileLink path={s.file} line={s.line} title={tr('Ver no diff')} /><Snippet f={{ file: s.file, line: s.line ?? null }} /></> : <p className="muted">{s.file === undefined ? tr('Esta análise é anterior à ligação dos passos com o código. Analise de novo para tê-la.') : tr('O Claude não ligou este passo a um arquivo.')}</p>}
           </>}
+          {formulas.length > 0 && <><h4>{tr('Fórmulas')}</h4>{formulas.map((x, i) => {
+            const step = f.steps.findIndex((y) => y.id === x.step);
+            return (
+              <div key={i} className="formula-item">
+                <div className="comment-head"><strong><Rich text={x.name} /></strong>{!x.tex && <Tag className="removed">{tr('Removida pela PR')}</Tag>}{!s && step >= 0 && <Button variant="link" onClick={() => setAt(step)}>{f.steps[step].label}</Button>}</div>
+                {x.before && <><span className="muted">{tr('Antes')}</span><Formula tex={x.before} /></>}
+                {x.tex && <>{x.before && <span className="muted">{tr('Depois')}</span>}<Formula tex={x.tex} /></>}
+                <p className="muted"><Rich text={x.meaning} /></p>
+              </div>
+            );
+          })}</>}
         </div>
       </Mermaid>
     </article>
@@ -170,7 +183,7 @@ function Result({ saved, visible }: { saved: SavedReview; visible: boolean }) {
   const fragile = review.fragility;
   const graphs = useMemo(() => ({
     domains: toMermaid(review.domains.map((x) => ({ id: x.id, label: x.name, cls: x.touched ? x.attention : 'untouched' })), review.domain_edges, 'LR'),
-    flows: review.flows.map((f) => toMermaid(f.steps.map((s) => ({ ...s, cls: s.change })), f.edges)),
+    flows: review.flows.map((f) => toMermaid(f.steps.map((s) => ({ ...s, cls: s.change, label: f.formulas?.some((x) => x.step === s.id) ? `${s.label} ƒ` : s.label })), f.edges)),
   }), [review]);
   const facts: [string, string, string][] = [[tr('Tipo'), LABELS.type[review.type], ''], [tr('Risco'), LABELS.level[review.risk], review.risk], [tr('Veredito sugerido'), LABELS.verdict[review.verdict], '']];
   if (fragile?.percent != null) facts.push([tr('Código preciosista'), `${fragile.percent}%`, fragileLevel(fragile.percent)]);

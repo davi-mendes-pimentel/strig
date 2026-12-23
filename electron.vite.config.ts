@@ -23,6 +23,8 @@ export default defineConfig({
     root: 'src/renderer',
     resolve: { alias: { '@': resolve('src/renderer/src') } },
     plugins: [react(), tailwindcss(), devCsp],
-    build: { rollupOptions: { input: resolve('src/renderer/index.html') }, chunkSizeWarningLimit: 2000 },
+    build: { rollupOptions: { input: resolve('src/renderer/index.html') }, chunkSizeWarningLimit: 2000,
+      // fontes embutidas como data: são barradas pela CSP
+      assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined) },
   },
 });

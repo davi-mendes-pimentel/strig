@@ -30,6 +30,7 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "highlight.js": "^11.13.0",
+    "katex": "^0.18.10",
     "lucide-react": "^1.92.0",
     "mermaid": "^12.4.1",
     "radix-ui": "^1.8.4",

@@ -31,7 +31,7 @@ import { excerpt, explainTask } from '../src/main/explain.ts';
 import { buildPrompt, SCHEMA, taskFor, UPDATE_SCHEMA } from '../src/main/analyze.ts';
 import { compareDeps, envNames, infraFacts, infraText } from '../src/main/infra.ts';
 import { chatTask, cleanTurns, diffText, failureTask } from '../src/main/chat.ts';
-import { toMermaid } from '../src/shared/graph.ts';
+import { cleanTex, toMermaid } from '../src/shared/graph.ts';
 
 test('URL da PR', () => {
   const ref = { repo: 'a-b/c.d', number: 12 };
@@ -219,6 +219,11 @@ test('contexto do repositório entra no prompt só quando existe', () => {
 test('Mermaid: escapa rótulos e descarta arestas órfãs', () => {
   const out = toMermaid([{ id: 'a b', label: 'x"]; click n0 <b>`', cls: 'high' }, { id: 'end', label: 'ação?', cls: 'low', kind: 'decision' }], [{ from: 'a b', to: 'end', label: 'usa|"' }, { from: 'end', to: 'fantasma', label: '' }]);
   assert.equal(out, 'flowchart TD\n  n0["x#34;#93;#59; click n0 #60;b#62;#96;"]:::high\n  n1{"ação?"}:::low\n  n0 -->|"usa#124;#34;"| n1');
+});
+
+test('fórmulas: tira os cifrões e recupera comandos lidos como caractere de controle', () => {
+  assert.equal(cleanTex('$$ \frac{a}{b} \times \beta \rho $$'), '\\frac{a}{b} \\times \\beta \\rho');
+  assert.equal(cleanTex('\\frac{a}{b}\n= c'), '\\frac{a}{b}\n= c');
 });
 
 test('schema: todo objeto é fechado e tem todos os campos obrigatórios', () => {

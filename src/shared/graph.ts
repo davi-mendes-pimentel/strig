@@ -20,3 +20,6 @@ export function toMermaid(nodes: { id: string; label: string; cls: string; kind?
   }
   return lines.join('\n');
 }
+
+// LaTeX vindo do modelo: tira os cifrões e desfaz o "\f" de "\frac" lido como caractere de controle do JSON.
+export const cleanTex = (s: string) => String(s).replace(/[\f\t\b\r](?=[a-z])/g, (c) => ({ '\f': '\\f', '\t': '\\t', '\b': '\\b', '\r': '\\r' })[c]!).trim().replace(/^(\$\$?)([^]*)\1$/, '$2').trim();
