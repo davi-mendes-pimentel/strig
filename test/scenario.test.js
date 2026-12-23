@@ -87,6 +87,7 @@ test('correção: trocas conferidas, commit sem mexer no clone e envio sem forç
   assert.throws(() => applyEdits([{ file: 'b.js', find: 'z', replace: '' }], texts), /não existe/);
   assert.deepEqual(applyEdits([{ file: './a.js', find: 'y = 1', replace: 'y = 2' }, { file: 'a.js', find: 'x = 1', replace: 'x = 3' }, { file: 'novo.js', find: '', replace: 'n' }], texts), { 'a.js': 'x = 3;\ny = 2;\n', 'novo.js': 'n' });
 
+  const one = (x) => ({ title: 'Corrige', fixes: [{ finding: 1, possible: true, summary: 's', same_as: null, commit: 'c', ...x }] });
   const root = mkdtempSync(join(tmpdir(), 'strig-fix-test-')), dir = join(root, 'clone'), remote = join(root, 'remoto.git');
   const g = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], { encoding: 'utf8' }).trim();
   try {
@@ -96,9 +97,21 @@ test('correção: trocas conferidas, commit sem mexer no clone e envio sem forç
     g(dir, 'add', '-A'); g(dir, 'commit', '-qm', 'base'); g(dir, 'push', '-q', remote, 'feat');
     const sha = g(dir, 'rev-parse', 'HEAD');
     writeFileSync(join(dir, 'a.js'), 'trabalho não salvo\n'); // o que a pessoa tem na pasta não pode mudar
-    const fix = await buildFix(dir, sha, { possible: true, summary: 's', message: 'm', edits: [{ file: 'a.js', find: 'x = 1', replace: 'x = 2' }] });
+    const fix = await buildFix(dir, sha, one({ edits: [{ file: 'a.js', find: 'x = 1', replace: 'x = 2' }] }), 1);
     assert.match(fix.patch, /-x = 1;\n\+x = 2;/);
-    assert.equal((await buildFix(dir, sha, { possible: true, summary: 's', message: 'm', edits: [{ file: 'a.js', find: 'x = 1', replace: 'x = 1' }] })).possible, false);
+    assert.equal((await buildFix(dir, sha, one({ edits: [{ file: 'a.js', find: 'x = 1', replace: 'x = 1' }] }), 1)).results[0].possible, false);
+    // vários de uma vez: um que falha não derruba os outros, e "resolvido por outro" só vale se o outro entrou
+    const entry = (finding, find, replace, more) => ({ finding, possible: true, summary: `s${finding}`, same_as: null, commit: `c${finding}`, edits: find ? [{ file: 'a.js', find, replace }] : [], ...more });
+    const all = await buildFix(dir, sha, { title: 'Corrige a revisão', fixes: [
+      entry(4, '', '', { same_as: 1 }), entry(1, 'x = 1', 'x = 2'), entry(2, 'não existe', 'z'), entry(3, 'x = 2', 'x = 2 + y'), entry(5, '', '', { same_as: 2 }), { ...entry(6), possible: false },
+      { ...entry(8), edits: [{ file: '../fora.js', find: '', replace: 'x' }] },
+    ] }, 8);
+    assert.deepEqual(all.results.map((r) => r.possible), [true, false, true, true, false, false, false, false]);
+    assert.match(all.results[1].summary, /não bate/);
+    assert.match(all.results[6].summary, /não respondeu/);
+    assert.match(all.results[7].summary, /fora do repositório/);
+    assert.match(all.patch, /\+x = 2 \+ y;/);
+    assert.equal(all.message, 'Corrige a revisão\n\n- c1\n- c3', 'a mensagem só cita o que entrou');
     process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 't';
     process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@t.test';
     const made = await commitFix(dir, sha, fix.tree, 'Corrige x\n');

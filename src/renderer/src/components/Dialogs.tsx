@@ -35,7 +35,7 @@ export function Dialogs() {
     case 'merge': return <Merge />;
     case 'todo': return <TodoDialog todo={dialog.todo} />;
     case 'dismiss': return <Dismiss finding={dialog.finding} />;
-    case 'fix': return <FixDialog finding={dialog.finding} />;
+    case 'fix': return <FixDialog findings={dialog.findings} />;
   }
 }
 

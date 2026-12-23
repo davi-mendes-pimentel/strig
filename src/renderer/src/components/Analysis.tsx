@@ -14,6 +14,7 @@ import { Banner, Chevron, CommitList, Empty, FileLink, Rich } from './text';
 import { Chip, Tag } from './ui/badge';
 import { Button } from './ui/button';
 import { Select } from './ui/field';
+import { FixAllButton } from './Fix';
 import { GroupNotes } from './Group';
 import { locale, tr } from '../../../shared/i18n.ts';
 
@@ -44,6 +45,7 @@ function AnalyzeBar() {
       <div className="row">
         <Button id="analyze" variant="primary" title={tr('Analisar (a)')} disabled={off} onClick={() => analyze()}><Sparkles className="icon" />{!saved ? tr('Analisar com o Claude') : onlyNew ? tr('Analisar só o que mudou') : tr('Analisar de novo')}</Button>
         {onlyNew && <Button id="analyze-all" disabled={off} onClick={() => analyze(false)}><Sparkles className="icon" />{tr('Analisar tudo de novo')}</Button>}
+        <FixAllButton />
         <label>{tr('Modelo')}{' '}<Select id="model" value={model} onChange={(e) => useApp.setState({ model: e.target.value })}>{settings?.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</Select></label>
         <label><input id="full" type="checkbox" checked={full} onChange={(e) => useApp.setState({ full: e.target.checked })} />{' '}{tr('Código completo dos arquivos')}</label>
         <label title={tr('O Claude lê e busca numa cópia do repositório para conferir o que aponta. Gasta mais tokens.')}><input id="explore" type="checkbox" checked={explore} disabled={settings?.useApi} onChange={(e) => setExplore(e.target.checked)} />{' '}{tr('Consultar o repositório')}</label>

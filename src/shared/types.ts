@@ -224,7 +224,9 @@ export interface Opened { url: string; moved: boolean; missed: string | null }
 
 // ---------- Correção de um apontamento ----------
 // `key` identifica a proposta no motor; `canPush`: dá para enviar à branch da PR (não é código local).
-export interface FixProposal { key: string; possible: boolean; summary: string; message: string; patch: string; canPush: boolean; branch: string; usage: Usage }
+// Um resultado por apontamento, na ordem pedida. Sem `patch`, nada foi corrigido.
+export interface FixResult { possible: boolean; summary: string }
+export interface FixProposal { key: string; results: FixResult[]; message: string; patch: string; canPush: boolean; branch: string; usage: Usage }
 
 // ---------- Testes rodados aqui ----------
 // Um projeto com testes: `all` roda todos; `pr`, só os arquivos de teste que a PR muda (null se ela não muda nenhum daqui).

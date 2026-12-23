@@ -826,25 +826,26 @@ handle('prepUndo', async (id, key) => {
 });
 handle('prepCancel', () => void preparing?.abort());
 
-// ---------- Correção de um apontamento ----------
+// ---------- Correção dos apontamentos ----------
 let fixing: AbortController | undefined;
 const fixes = new Map<string, { id: string; sha: string; tree: string }>();
-handle('fixFinding', async (id, raw, model, explore) => {
+handle('fixFindings', async (id, list, model, explore) => {
   const target = current(id);
   if (fixing) throw new Error(tr('Já há uma correção sendo preparada.'));
   const text = (v: unknown) => String(v ?? '').slice(0, 20_000), line = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
-  const f = { ...raw, file: text(raw?.file), title: text(raw?.title), detail: text(raw?.detail), suggestion: text(raw?.suggestion), line: line(raw?.line), end: line(raw?.end) };
+  if (!Array.isArray(list) || !list.length) throw new Error(tr('Nenhum apontamento para corrigir.'));
+  const findings = list.map((raw) => ({ ...raw, file: text(raw?.file), title: text(raw?.title), detail: text(raw?.detail), suggestion: text(raw?.suggestion), line: line(raw?.line), end: line(raw?.end) }));
   const mine = (fixing = new AbortController());
   const copy = explore && !(await provider()).useApi ? await inspectorOf(id).api.borrow() : undefined;
   try {
-    const [source] = Object.values(await readSources(target.dir, target.sha, [f.file]));
-    const { review, usage } = await askClaude(fixTask(target, f, source, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('fixProgress', step)) }, target).catch((e) => {
+    const sources = await readSources(target.dir, target.sha, [...new Set(findings.map((f) => f.file))]);
+    const { review, usage } = await askClaude(fixTask(target, findings, sources, copy?.root), String(model), { signal: mine.signal, onProgress: (_, step) => void (step && tell('fixProgress', step)) }, target).catch((e) => {
       throw mine.signal.aborted ? new Error('Cancelado.') : e;
     });
-    const built = await buildFix(target.dir, target.sha, review);
+    const built = await buildFix(target.dir, target.sha, review, findings.length);
     const key = createHash('sha256').update(`${target.sha}${built.patch}${Math.random()}`).digest('hex').slice(0, 16);
     if (built.tree) fixes.set(key, { id, sha: target.sha, tree: built.tree });
-    return { key, possible: built.possible, summary: built.summary, message: built.message, patch: built.patch, canPush: !target.local && !!target.headRepo, branch: target.head, usage };
+    return { key, results: built.results, message: built.message, patch: built.patch, canPush: !target.local && !!target.headRepo, branch: target.head, usage };
   } finally {
     fixing = undefined;
     await copy?.giveBack();

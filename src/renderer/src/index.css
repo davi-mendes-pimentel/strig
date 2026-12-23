@@ -377,6 +377,8 @@ td.code > .code-text, .src-line > .code-text { cursor: pointer; }
 .impact .ref-file { margin: 4px 0 0; }
 .ref-path { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); direction: rtl; }
 .lead { font-size: 15px; }
+.fix-list { max-height: 34vh; overflow: auto; margin: 0 0 10px; padding: 0; list-style: none; }
+.fix-list li { display: flex; gap: 8px; margin-bottom: 8px; } .fix-list .icon { flex: none; margin-top: 3px; } .fix-list p { margin: 2px 0 0; }
 .fix-patch { max-height: 50vh; overflow: auto; padding: 6px 0; background: var(--side); border-radius: 6px; font: 12.5px/19px var(--mono); }
 .fix-patch > div { padding: 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fix-patch .add { background: var(--add-bg); } .fix-patch .del { background: var(--del-bg); } .fix-patch .meta { color: var(--muted); } .fix-patch .hunk-line { color: var(--muted); background: var(--accent-soft); }
