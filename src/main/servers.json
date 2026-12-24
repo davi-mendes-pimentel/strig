@@ -1,0 +1,26 @@
+[
+  { "name": "TypeScript e JavaScript", "ext": ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"], "builtin": "typescript" },
+  { "name": "C e C++", "ext": ["c", "h", "cc", "cpp", "cxx", "hpp", "hh"], "local": [["clangd", "--log=error"]] },
+  { "name": "PHP", "ext": ["php"], "local": [["intelephense", "--stdio"]], "builtin": "intelephense" },
+  {
+    "name": "Python", "ext": ["py", "pyi"], "risky": true,
+    "local": [["basedpyright-langserver", "--stdio"], ["pyright-langserver", "--stdio"], ["pylsp"]],
+    "url": "https://registry.npmjs.org/pyright/-/pyright-1.1.414.tgz",
+    "integrity": "sha512-FPZZb51jepDX4eP7TEYDeNFtmE3WgwkkEcJpvH3/QmUSsj0EAy3LXu+xB4T/FWDejtsXlCfFr/rbWFjwuwuXww==",
+    "command": ["{node}", "{dir}/package/langserver.index.js", "--stdio"]
+  },
+  { "name": "Go", "ext": ["go"], "risky": true, "local": [["gopls"]], "go": "golang.org/x/tools/gopls@v0.25.0", "command": ["{dir}/gopls"] },
+  {
+    "name": "Rust", "ext": ["rs"], "risky": true, "local": [["rust-analyzer"]],
+    "url": "https://github.com/rust-lang/rust-analyzer/releases/download/2026-12-14/rust-analyzer-x86_64-unknown-linux-musl.gz",
+    "integrity": "sha256-3EJ+UedPJcziVBFCPpjyGLfrqDe34x1Au6zE4OQ+5Rw=",
+    "command": ["{dir}/server"]
+  },
+  {
+    "name": "Lua", "ext": ["lua"], "local": [["lua-language-server"]],
+    "url": "https://github.com/LuaLS/lua-language-server/releases/download/3.19.4/lua-language-server-3.19.4-linux-x64.tar.gz",
+    "integrity": "sha256-pDEX6giP+ZxbMS5XwtSR1f5NMckBRVB3jZWu4eNWpVg=",
+    "command": ["{dir}/bin/lua-language-server"]
+  },
+  { "name": "Java", "ext": ["java"], "risky": true, "local": [["jdtls"]] }
+]
